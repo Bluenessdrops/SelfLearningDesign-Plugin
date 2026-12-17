@@ -1,0 +1,2 @@
+description = "SelfLearningDesign · UI, assets and design review"
+prompt = "Use SLD. Activate the sld skill and follow its workflow. {{args}}"

@@ -275,14 +275,14 @@ function object(value){
 // Normalize direct and delegated MCP calls, without persisting the tool payload.
 export function designCall(name,input){
   let args=object(input)
-  if(/^(call_mcp_tool|mcp_call|mcp__call_tool|mcp)$/i.test(name)){
+  if(/^(call_?mcp_?tool|mcp_call|mcp__call_tool|mcp)$/i.test(name)){
     const server=args.ServerName??args.serverName??args.server_name??args.server??''
     const method=args.ToolName??args.toolName??args.tool_name??args.tool??args.name??''
     name='mcp_'+server+'_'+method
-    args=object(args.Arguments??args.arguments??args.args??args.input)
+    args=object(args.Arguments??args.arguments??args.args??args.input??args.tool_input??args)
   }
   if(typeof name!=='string')return null
-  if(/(^|[_.:/-])(generate_image|image_generation|imagegen|image_gen|create_image)$/i.test(name)&&!/figma/i.test(name))name='image_gen'
+  if(/(^|[_.:/-])(generate_?image|image_generation|image_?gen|create_?image)$/i.test(name)&&!/figma/i.test(name))name='image_gen'
   if(/^(figjam_)?generate_diagram$/i.test(name))name='figma_generate_diagram'
   if(!/figma|figjam|image_gen|imagegen/i.test(name))return null
   if(args.file_key&&!args.fileKey)args={...args,fileKey:args.file_key}
@@ -339,18 +339,23 @@ function successful(r){
 }
 
 // Store one prompt marker per thread, never its text. A different turn cannot inherit it.
-function promptGuard(e,env,explicit){
+function promptGuard(e,env,explicit,latestPrompt){
   const dir=path.join(home(env),'turns')
   const file=path.join(dir,hash(e.session_id)+'.txt')
-  if(!e.turn_id)return false
+  // Some clients only identify the session. In that case the next prompt
+  // replaces the old marker, even when the user didn't mention SLD.
+  const turn=e.turn_id||(latestPrompt?'latest':null)
+  if(!turn)return false
   if(e.hook_event_name==='UserPromptSubmit'){
     if(explicit){
       fs.mkdirSync(dir,{recursive:true})
-      fs.writeFileSync(file,hash(e.turn_id),{mode:0o600})
-    }
+      fs.writeFileSync(file,hash(turn),{mode:0o600})
+    }else if(latestPrompt&&fs.existsSync(file))fs.rmSync(file,{force:true})
     return false
   }
-  return e.hook_event_name==='PreToolUse'&&fs.existsSync(file)&&utf(file)===hash(e.turn_id)
+  if(e.hook_event_name!=='PreToolUse'||!fs.existsSync(file))return false
+  const marker=utf(file)
+  return marker===hash(turn)||(latestPrompt&&marker===hash('latest'))
 }
 
 export function hook(e,env=process.env,options={}){
@@ -359,7 +364,7 @@ export function hook(e,env=process.env,options={}){
   const loc=pathsFor(cwd,sid,env)
   const explicit=/(?:^|\s|\[)(?:[/@$](?:sld:)?sld|selflearningdesign|sld)(?=$|[\s\]\u3000，。:：])|(?:使用|调用|用)\s*sld(?=$|[\s，。:：]|[\u4e00-\u9fff])|<skill_content\b[^>]*\bname=["']sld["']/im.test(e.prompt||'')
   const blind=/盲评|blind[ -]?review/i.test(e.prompt||'')
-  const guarded=promptGuard(e,env,explicit)
+  const guarded=promptGuard(e,env,explicit,options.latestPrompt)
   if(event==='UserPromptSubmit'&&blind)return {}
   const session=/^[A-Za-z0-9_-]{1,128}$/.test(sid)?'本轮 SLD 命令在任务原目录执行，均附加 --session='+sid+'。':''
   if(!fs.existsSync(loc.file)||!JSON.parse(utf(loc.file)).active){
@@ -368,6 +373,7 @@ export function hook(e,env=process.env,options={}){
       return deny('本轮已选择 SLD。请先按 workflow.md 执行 start，并完成必读章节和 plan。只读查询请标 [SLD:read]。'+session)
     }
     if(event!=='UserPromptSubmit'||!explicit)return {}
+    if(options.viaSkill)return context(event,'已加载 SLD。盲评先独立判断，其他任务按技能说明核对资料。'+session)
     if(options.deferSource)return context(event,'请使用 sld 技能，先执行 source 核对知识库，按返回的完整 --pin 启动任务。'+session)
     let src
     try{src=resolveSource(env)}

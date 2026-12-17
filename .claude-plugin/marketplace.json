@@ -1,0 +1,16 @@
+{
+  "name": "selflearning-design",
+  "owner": {
+    "name": "Bluenessdrops"
+  },
+  "metadata": {
+    "description": "SelfLearningDesign skills and design checks"
+  },
+  "plugins": [
+    {
+      "name": "sld",
+      "source": "./plugins/sld-claude",
+      "description": "SelfLearningDesign · Read design guidelines on demand and check Figma and image tool calls."
+    }
+  ]
+}

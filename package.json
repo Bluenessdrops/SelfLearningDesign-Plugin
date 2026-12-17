@@ -1,6 +1,6 @@
 {
   "name": "dsh-selflearning-design",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "license": "GPL-3.0-only",
   "description": "SelfLearningDesign · SLD skill and design review hooks for DeepSeek Harness",
   "type": "module",

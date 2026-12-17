@@ -1,9 +1,10 @@
-// Offline installer for native Antigravity and the optional skill-only Harness path.
+// Offline installation. No edits to shared hooks, permissions, or other plugins.
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {randomUUID,createHash} from 'node:crypto'
+import {filesFor} from './adapters/build.mjs'
 
 const base=path.dirname(fileURLToPath(import.meta.url))
 const source=path.join(base,'plugins','sld')
@@ -13,6 +14,22 @@ const marker='.sld-install.json'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const docs=['SKILL.md','workflow.md','scripts/source.mjs','scripts/sld.mjs']
 const fail=message=>{throw new Error(message)}
+
+export function destinations(home=os.homedir(),env=process.env){
+  return {
+    agy:path.join(home,'.gemini','config','plugins'),
+    cursor:path.join(home,'.cursor','plugins','local'),
+    'dsh-skill':path.join(env.DSH_HOME||path.join(home,'.dsh'),'skills'),
+    copilot:path.join(env.COPILOT_HOME||path.join(home,'.copilot'),'skills'),
+    opencode:path.join(env.XDG_CONFIG_HOME||path.join(home,'.config'),'opencode','skills'),
+    cline:path.join(home,'.cline','skills'),
+    kiro:path.join(home,'.kiro','skills'),
+    qwen:path.join(home,'.qwen','skills'),
+    openclaw:path.join(env.OPENCLAW_STATE_DIR||path.join(home,'.openclaw'),'skills'),
+    devin:path.join(home,'.config','devin','skills'),
+    windsurf:path.join(home,'.codeium','windsurf','skills')
+  }
+}
 
 function contents(client){
   const result=new Map()
@@ -58,12 +75,12 @@ function existing(target,client){
 }
 
 export function install(client,destination){
-  if(!['agy','dsh-skill'].includes(client))fail('用法 node install.mjs agy 或 node install.mjs dsh-skill。可选参数 --output <新建的上级目录>。')
-  const parent=destination?path.resolve(destination):client==='agy'
-    ?path.join(os.homedir(),'.gemini','config','plugins')
-    :path.join(process.env.DSH_HOME||path.join(os.homedir(),'.dsh'),'skills')
+  const dirs=destinations()
+  if(!Object.hasOwn(dirs,client))fail('node install.mjs <'+Object.keys(dirs).join('|')+'> [--output DIR]')
+  const parent=destination?path.resolve(destination):dirs[client]
+  if(!path.isAbsolute(parent))fail('目标目录必须为绝对路径。')
   const target=path.join(parent,'sld')
-  const files=contents(client)
+  const files=['agy','dsh-skill'].includes(client)?contents(client):filesFor(client,target)
   const inventory=Object.fromEntries([...files].map(([n,b])=>[n,digest(b)]))
   const prev=existing(target,client)
   if(prev&&prev.version===plugin.version&&JSON.stringify(prev.files)===JSON.stringify(inventory))
@@ -95,6 +112,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     if(args.length&&(args.length!==2||args[0]!=='--output'||!args[1]))fail('可选参数为 --output <上级目录>。')
     const result=install(target,args[1])
     console.log(JSON.stringify(result,null,2))
-    console.log(args.length?'已生成本地目录。':target==='agy'?'请在 Antigravity 中检查插件和钩子，再开新会话。':'仅安装了技能。请手动执行阅读与验收流程。')
+    console.log(args.length?'已生成本地目录。':['agy','cursor'].includes(target)?'请在客户端中检查插件和钩子，再开新会话。':'仅安装了技能。请手动执行阅读与验收流程。')
   }catch(e){console.error('SLD · '+e.message);process.exitCode=1}
 }

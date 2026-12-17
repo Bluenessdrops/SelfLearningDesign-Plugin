@@ -1,0 +1,73 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/native.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/native.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*([Ff][Ii][Gg][Mm][Aa]|[Ff]ig[Jj]am|[Ii]mage|[Mm][Cc][Pp]|[Ss]kill|generate_diagram|get_screenshot|get_metadata|get_design_context|get_variable_defs|create_new_file|upload_assets|generate_vector_illustration).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/native.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": ".*([Ff][Ii][Gg][Mm][Aa]|[Ff]ig[Jj]am|[Ii]mage|[Mm][Cc][Pp]|[Ss]kill|generate_diagram|get_screenshot|get_metadata|get_design_context|get_variable_defs|create_new_file|upload_assets|generate_vector_illustration).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/native.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": ".*([Ff][Ii][Gg][Mm][Aa]|[Ff]ig[Jj]am|[Ii]mage|[Mm][Cc][Pp]|[Ss]kill|generate_diagram|get_screenshot|get_metadata|get_design_context|get_variable_defs|create_new_file|upload_assets|generate_vector_illustration).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/native.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/native.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

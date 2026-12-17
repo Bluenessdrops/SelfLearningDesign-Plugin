@@ -2,18 +2,18 @@
 
 [简体中文](README.md) · **English** · [GPL-3.0-only](LICENSE)
 
-Use the same design guidelines in Codex, Google Antigravity (AGY), and DeepSeek Harness (DSH). SLD selects reading material for each task, records constraints before editing, and helps you check both the structure and the rendered result. New installations use the [public SelfLearningDesign library](https://github.com/Bluenessdrops/SelfLearningDesign). No GitHub account is required.
+Use the same design guidelines in Codex, Antigravity, DeepSeek Harness, Claude Code, Cursor and Gemini CLI. [Eight other clients](#skill-installation-for-other-clients) have standalone skills. SLD selects reading material for each task, records constraints before editing, and helps you check both the structure and the rendered result. New installations use the [public SelfLearningDesign library](https://github.com/Bluenessdrops/SelfLearningDesign). No GitHub account is required.
 
 ## Copy this into your client
 
-Use the copy button on the code block below. Paste the prompt into **Codex, Google Antigravity, or DeepSeek Harness** and send it.
+Copy the following prompt into the client you want to use. Clients with shell access can follow these instructions to install SLD.
 
 ```text
 Please install this plugin for me.
 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 
-Detect which client I’m using and follow its installation steps in the README.
-Check that the skill and hooks loaded, then verify the knowledge base connection.
+Detect my current client and install only its version from the README. Preserve my settings.
+Verify the skill and applicable hooks. Test the public library with a temporary SLD_HOME. Do not read personal documents or generate images. Report whether automatic tool blocking is available.
 ```
 
 Keep passwords and access tokens out of chat. Review permission and trust prompts yourself. If your client cannot run commands, follow the [manual installation steps](#install-by-client).
@@ -29,18 +29,24 @@ Check the client, Git, and Node.js 18+ first. Follow the English README on the m
 • For Codex, use the official marketplace commands to install sld@selflearning-design. Refresh the marketplace first if it already exists.
 • For Google Antigravity, run node install.mjs agy in a clean checkout.
 • For DeepSeek Harness, prefer the built-in plugin manager and the native package from this GitHub repository. If an external command requires me to quit Desktop, give me one command to paste after I quit. Leave the app open and do not switch to the skill-only installation automatically.
+• Use this repository’s Claude marketplace for Claude Code, node install.mjs cursor for Cursor, and the extension installer for Gemini CLI.
+• For a standalone skill, choose one installer argument from the table and explain that it offers no automatic tool blocking.
 Check the installed version, the sld skill, and hook status. Leave trust and permission decisions to me. Test the public library with a temporary SLD_HOME. Do not read personal documents or generate images. Tell me how to start a new session and what remains unverified.
 ```
 
 </details>
 
-You need Git, Node.js 18 or later, and HTTPS access to GitHub. Your client supplies the design and image generation tools and controls their permissions. Clients running under the same operating system account share SLD settings by default. Before using another client, check that it may process your documents. To keep settings separate, assign each client its own absolute `SLD_HOME` path.
+Local workflows require Git, Node.js 18 or later, HTTPS access to GitHub and the client’s own prerequisites. Your client provides the design and image tools. Codex, AGY and DSH keep their shared settings. New adapters use separate directories and default to the public library. An explicit `SLD_HOME` overrides those defaults.
 
-| Client | Full installation | Try it in a new chat |
+| Client | Installation | Try it in a new chat |
 | --- | --- | --- |
 | Codex | GitHub plugin marketplace | Select `sld:sld` or enter `$sld:sld` |
 | Google Antigravity | Native plugin directory | Select `/sld` in a chat with a working directory |
 | DeepSeek Harness | Native plugin package | Enter `Use SLD to review this image` or choose `sld` from the skills list |
+| [Claude Code](#claude-code) | Native marketplace | `/sld:sld Review this image` |
+| [Cursor](#cursor) | Local plugin | `Use SLD to review this image` |
+| [Gemini CLI](#gemini-cli) | Extension | `/sld Review this image` |
+| [Copilot, OpenCode, Cline, Kiro, Qwen Code, OpenClaw, Devin, legacy Windsurf](#skill-installation-for-other-clients) | Skill only | Select `sld`, ask for a review and follow the manual checks |
 
 ## Update an existing installation
 
@@ -51,7 +57,7 @@ Check my installed SLD version and follow this repository’s README to update
 the current client to the latest version on main.
 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 
-Preserve my library settings and other plugins. Verify the loaded version, skill, and hooks.
+Preserve my library settings and other plugins. Verify the loaded version, skill, and applicable hooks.
 If I need to quit, restart, or review trust settings, tell me how and leave those decisions to me.
 ```
 
@@ -60,6 +66,9 @@ If I need to quit, restart, or review trust settings, tell me how and leave thos
 | [Codex](#codex) | Refresh the marketplace, run the plugin installation command again, and review pending hooks in a new chat. |
 | [AGY](#google-antigravity-agy) | Clone the latest version into a new directory, run the installer again, and reopen the workspace. |
 | [DeepSeek Harness](#deepseek-harness-dsh) | Update SLD in the plugin manager and restart the app. For command-line installations, see below. |
+| [Claude Code](#claude-code) | Refresh the marketplace, update the plugin and reload. |
+| [Gemini CLI](#gemini-cli) | Run `gemini extensions update sld` and restart. |
+| [Cursor](#cursor) and [standalone skills](#skill-installation-for-other-clients) | Rerun the installation command in a fresh checkout. |
 
 Compare the loaded version with the [Codex and AGY manifest](plugins/sld/plugin.json) or [DeepSeek package](package.json). If only the knowledge base changed, start a new task. No plugin update is needed.
 
@@ -129,6 +138,73 @@ To update a command-line installation of the DeepSeek plugin, close the client a
 dsh plugin --profile desktop update dsh-selflearning-design
 ```
 
+### Claude Code
+
+In a Claude Code terminal session, use the following command on [version 2.1.275 or later](https://code.claude.com/docs/en/plugins/install). The marketplace points to the [self-contained Claude plugin](plugins/sld-claude). Do not load the repository root as a Claude plugin.
+
+```
+/plugin install sld --marketplace Bluenessdrops/SelfLearningDesign-Plugin
+```
+
+Alternatively, use these two shell commands. Skip the first line if you already added the marketplace.
+
+```sh
+claude plugin marketplace add Bluenessdrops/SelfLearningDesign-Plugin
+claude plugin install sld@selflearning-design
+```
+
+Start a session or run `/reload-plugins`. Check `/plugin` and `/hooks` for the skill and six hooks. Try `/sld:sld Review this screen`. Update with these shell commands.
+
+```sh
+claude plugin marketplace update selflearning-design
+claude plugin update sld@selflearning-design
+```
+
+**Claude Chat and Cowork** users with access to [Customize → Plugins → Add marketplace](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) can add `Bluenessdrops/SelfLearningDesign-Plugin` there, install SLD and select it from the skills menu. Web and desktop Chat cannot run hooks. Use them for advice based on accessible public material only. Verify Node.js, Git, source access and hooks separately inside Cowork. A local terminal install does not add a plugin to your chat account.
+
+### Cursor
+
+From an empty directory, install a [local Cursor plugin](https://github.com/cursor/plugins/blob/main/create-plugin/skills/create-plugin-scaffold/SKILL.md) under `~/.cursor/plugins/local/sld`.
+
+```sh
+git clone --depth 1 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin.git
+node SelfLearningDesign-Plugin/install.mjs cursor
+```
+
+Reload the window. Check the plugin and its six [hooks](https://cursor.com/docs/hooks). Open a single-root workspace and start a new Agent conversation with `Use SLD to review this image`. Run skill commands from the first workspace root. The installer resolves absolute paths, so reinstall after moving the plugin. To update, rerun the installer from a fresh checkout.
+
+### Gemini CLI
+
+Use the [extension installer](https://geminicli.com/docs/extensions/reference/) in your shell and review access requests. In a new session, check `/extensions list`, `/skills list` and `/hooks panel` for the extension, the skill and five hooks. Try `/sld Review this screen`. The extension includes the skill.
+
+```sh
+gemini extensions install https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
+```
+
+Update with `gemini extensions update sld` and restart the CLI. [Google is transitioning Gemini CLI to Antigravity](https://geminicli.com/). Use the extension where Gemini CLI is still available. Antigravity users should follow the AGY instructions above.
+
+### Skill installation for other clients
+
+These packages include the skill and local scripts. **No automatic tool blocking.** The client needs Node.js and Git access. Follow the [manual workflow](plugins/sld/skills/sld/workflow.md). This example installs the GitHub Copilot version. For another client replace `copilot` at the end of the second line with one target below.
+
+```sh
+git clone --depth 1 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin.git
+node SelfLearningDesign-Plugin/install.mjs copilot
+```
+
+| Client | Installer argument | Default skill location |
+| --- | --- | --- |
+| [GitHub Copilot (VS Code / CLI)](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) | `copilot` | `~/.copilot/skills/sld` |
+| [OpenCode](https://opencode.ai/docs/skills/) | `opencode` | `~/.config/opencode/skills/sld` |
+| [Cline](https://docs.cline.bot/customization/skills) | `cline` | `~/.cline/skills/sld` |
+| [Kiro](https://kiro.dev/docs/skills/) | `kiro` | `~/.kiro/skills/sld` |
+| [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/) | `qwen` | `~/.qwen/skills/sld` |
+| [OpenClaw](https://docs.openclaw.ai/tools/skills) | `openclaw` | `~/.openclaw/skills/sld` |
+| [Devin](https://docs.devin.ai/desktop/devin-local/customizations) | `devin` | `~/.config/devin/skills/sld` |
+| Windsurf (legacy) | `windsurf` | `~/.codeium/windsurf/skills/sld` |
+
+Restart or refresh skills, select `sld` and ask to use SLD. Different interfaces may share the same client directory. To update, rerun the same command from a fresh checkout. The installer backs up the previous version and stops on local edits. Append `--output <skills-parent-directory>` for a custom path. Chat-only clients without shell access cannot run the local workflow.
+
 ## Verify the installation
 
 Start a new chat, select the skill as shown in the table, and paste this prompt.
@@ -185,12 +261,15 @@ Section numbers start at 1 and follow Markdown level-two headings (`## `). SLD a
 
 - Each new task checks the default branch again. When access returns, SLD prefers your configured repository. Active tasks keep the same source and commit. Plugin and library updates are independent.
 - Local data lives in `%USERPROFILE%\Documents\Codex\SLD-User` on Windows and `~/.local/share/selflearningdesign` elsewhere. Set `SLD_HOME` to an absolute path to use another personal directory. The optional `plan` field in `profile.json` takes precedence over the repository plan.
+- New adapters default to `clients/<installer-argument>` under that directory. Claude uses `claude` and Gemini CLI uses `gemini`. To reuse an approved source, configure it in the new client or explicitly set that process’s `SLD_HOME` to an existing profile directory. A system-wide override affects multiple clients.
 - Your machine retains shallow Git objects, document snapshots, and task records. Keep this directory out of shared projects, public repositories, and installation packages. Revoking GitHub access does not erase downloaded copies. Document excerpts enter the current AI conversation. Use only approved clients and grant access only to trusted people.
 - Hooks cover recognized Figma, FigJam, and image generation calls. Read-only detection uses heuristics. It cannot constrain arbitrary scripts or prove the model understood each rule. Check results manually if tool names change or hooks are disabled or time out.
 
 ## Tests
 
-Run `node --test tests/plugin.test.mjs tests/clients.test.mjs` from the repository root. Tests use temporary directories and require no GitHub account or real knowledge base.
+Run `node --test` in the repository root. Tests use temporary directories and simulated events. After editing the shared code, run `node adapters/build.mjs` to sync the Claude and Gemini packages, then `node adapters/build.mjs --check` to detect drift.
+
+For 0.6.0, local installation and skill discovery were checked with Claude Code 2.1.351 and Gemini CLI 0.74.0 in isolated profiles. Cursor checks covered the package and simulated hooks. Standalone skill tests covered installation paths and script entry points. Live image generation and signed-in sessions across all clients remain unverified.
 
 ## License
 

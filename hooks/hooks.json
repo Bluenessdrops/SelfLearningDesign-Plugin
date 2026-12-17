@@ -1,0 +1,66 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${extensionPath}/adapters/native.mjs\"",
+            "timeout": 10000,
+            "name": "sld-SessionStart"
+          }
+        ]
+      }
+    ],
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${extensionPath}/adapters/native.mjs\"",
+            "timeout": 10000,
+            "name": "sld-BeforeAgent"
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": ".*([Ff][Ii][Gg][Mm][Aa]|[Ff]ig[Jj]am|[Ii]mage|[Mm][Cc][Pp]|[Ss]kill|generate_diagram|get_screenshot|get_metadata|get_design_context|get_variable_defs|create_new_file|upload_assets|generate_vector_illustration).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${extensionPath}/adapters/native.mjs\"",
+            "timeout": 10000,
+            "name": "sld-BeforeTool"
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": ".*([Ff][Ii][Gg][Mm][Aa]|[Ff]ig[Jj]am|[Ii]mage|[Mm][Cc][Pp]|[Ss]kill|generate_diagram|get_screenshot|get_metadata|get_design_context|get_variable_defs|create_new_file|upload_assets|generate_vector_illustration).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${extensionPath}/adapters/native.mjs\"",
+            "timeout": 10000,
+            "name": "sld-AfterTool"
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${extensionPath}/adapters/native.mjs\"",
+            "timeout": 10000,
+            "name": "sld-AfterAgent"
+          }
+        ]
+      }
+    ]
+  }
+}

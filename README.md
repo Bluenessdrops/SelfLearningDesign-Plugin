@@ -2,18 +2,18 @@
 
 **简体中文** · [English](README.en.md) · [GPL-3.0-only](LICENSE)
 
-把同一套设计规范用在 Codex、Google Antigravity（AGY）和 DeepSeek Harness（DSH）。SLD 按任务选读资料，记录制作前的约束，修改后核对结构和画面。新用户默认读取 [SelfLearningDesign 公开库](https://github.com/Bluenessdrops/SelfLearningDesign)，无需 GitHub 账号。
+把同一套设计规范用在 Codex、Antigravity、DeepSeek Harness、Claude Code、Cursor 和 Gemini CLI。另外提供 [8 个客户端的独立 Skill](#其他客户端的-skill-安装)。SLD 按任务选读资料，记录制作前的约束，修改后核对结构和画面。新用户默认读取 [SelfLearningDesign 公开库](https://github.com/Bluenessdrops/SelfLearningDesign)，无需 GitHub 账号。
 
 ## 复制到当前客户端
 
-点击代码块右上角的复制按钮，把下面这段话粘贴到 **Codex、Google Antigravity 或 DeepSeek Harness** 的对话框里发送即可。
+把下面这段话复制到要安装 SLD 的客户端。支持终端操作的 AI 可以按本页步骤安装。
 
 ```text
-帮我安装这个插件：
+请帮我安装 SelfLearningDesign（SLD）。
 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 
-自动识别当前客户端，按照 README 完成对应版本的安装，
-检查技能和 Hooks 是否正常加载，并验证知识库连接。
+识别当前客户端，只按 README 安装对应版本，保留已有配置。
+检查技能和适用的 Hooks。仅用临时 SLD_HOME 测试公开库，不读个人资料，不画图。请说明是否有自动拦截。
 ```
 
 无需提供密码或令牌。遇到授权或信任提示时，请亲自确认。若客户端无法运行命令，请按[手动安装步骤](#按客户端安装)操作。
@@ -26,18 +26,24 @@ https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 • Codex 用官方插件市场命令安装 sld@selflearning-design，已有市场则先刷新。
 • Google Antigravity 用干净的仓库副本执行 node install.mjs agy。
 • DeepSeek Harness 优先通过内置插件管理器安装这个 GitHub 仓库的原生插件。若只能使用桌面端外部命令，请给出我退出应用后可直接粘贴的一条命令，不要替我退出。不要自动退回仅技能版。
+• Claude Code 使用仓库的 Claude 插件市场，Cursor 执行 node install.mjs cursor，Gemini CLI 使用扩展安装命令。
+• 对于独立 Skill，按表格选择一个安装参数，并明确告知没有自动工具拦截。
 安装后检查版本、技能 sld 和钩子状态。遇到信任或授权界面请让我亲自确认。仅用临时 SLD_HOME 做公开库连接测试，不读个人资料，不画图。告诉我如何在新会话调用，以及还有哪些步骤未验证。
 ```
 
 </details>
 
-首次使用需要 Git、Node.js 18+ 和 GitHub HTTPS 访问能力。设计软件和生图工具由客户端提供，SLD 不安装也不授权这些工具。同一系统账号默认共用 SLD 资料配置，使用新客户端前请确认它可以处理这些资料。需要分开时，先给客户端设置独立的 `SLD_HOME` 绝对路径。
+本地流程需要 Git、Node.js 18+ 和 GitHub HTTPS 访问能力，同时满足客户端自身要求。设计和生图工具由客户端提供。Codex、AGY 与 DSH 沿用原有共享配置。此次新增的客户端默认各用独立配置，先连接公开库。显式设置 `SLD_HOME` 时以该目录为准。
 
-| 客户端 | 完整安装 | 新会话试用 |
+| 客户端 | 安装方式 | 新会话试用 |
 | --- | --- | --- |
 | Codex | GitHub 插件市场 | 选择 `sld:sld`，或输入 `$sld:sld` |
 | Google Antigravity | 原生插件目录 | 在有工作目录的会话里选择 `/sld` |
 | DeepSeek Harness | 原生插件包 | 输入 `请用 SLD 评审这张图`，或从技能列表选 `sld` |
+| [Claude Code](#claude-code) | 原生插件市场 | `/sld:sld 评审这张图` |
+| [Cursor](#cursor) | 本地插件 | `请用 SLD 评审这张图` |
+| [Gemini CLI](#gemini-cli) | 原生扩展 | `/sld 评审这张图` |
+| [Copilot、OpenCode、Cline、Kiro、Qwen Code、OpenClaw、Devin、旧版 Windsurf](#其他客户端的-skill-安装) | 仅 Skill | 选 `sld` 后发送同一请求，手动核对流程 |
 
 ## 更新已安装的插件
 
@@ -47,7 +53,7 @@ https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 请检查当前客户端安装的 SLD 版本，按下面仓库的 README 更新到 main 分支最新版。
 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 
-只更新当前客户端，保留我的知识库配置和其他插件。更新后核对实际加载的版本、技能和 Hooks。
+只更新当前客户端，保留我的知识库配置和其他插件。更新后核对实际加载的版本、技能和适用的 Hooks。
 如果需要我退出应用、重启或确认信任，请告诉我具体操作，不要代替我确认。
 ```
 
@@ -56,6 +62,9 @@ https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 | [Codex](#codex) | 刷新市场，再执行插件安装命令。新开会话，检查待确认的钩子。 |
 | [AGY](#google-antigravityagy) | 在新的空目录里按下方步骤克隆最新版并重跑安装器。重新打开工作区。 |
 | [DeepSeek Harness](#deepseek-harnessdsh) | 在插件管理器中对 SLD 选择更新，重启应用。通过命令行安装的用户可按下方说明更新。 |
+| [Claude Code](#claude-code) | 更新市场和插件后重新加载。 |
+| [Gemini CLI](#gemini-cli) | 执行 `gemini extensions update sld` 后重启。 |
+| [Cursor](#cursor) 和[独立 Skill](#其他客户端的-skill-安装) | 在新的最新仓库副本中重跑相同的安装命令。 |
 
 可对照 [Codex 和 AGY 的版本号](plugins/sld/plugin.json) 或 [DeepSeek 包版本号](package.json)。仅更新知识库文档时，开启新任务即可，无需更新插件。
 
@@ -125,6 +134,73 @@ Windows 默认安装位置下，若终端找不到 `dsh`，可直接在 PowerShe
 dsh plugin --profile desktop update dsh-selflearning-design
 ```
 
+### Claude Code
+
+在 Claude Code 终端会话里粘贴下一行。单行安装需要 [2.1.275 或更高版本](https://code.claude.com/docs/en/plugins/install)。仓库中的 Claude 市场只指向 [独立插件目录](plugins/sld-claude)，不要把仓库根目录作为 Claude 插件加载。
+
+```text
+/plugin install sld --marketplace Bluenessdrops/SelfLearningDesign-Plugin
+```
+
+也可以在系统终端按两步安装。已添加市场时可跳过第一行。
+
+```sh
+claude plugin marketplace add Bluenessdrops/SelfLearningDesign-Plugin
+claude plugin install sld@selflearning-design
+```
+
+新开会话或运行 `/reload-plugins`，在 `/plugin` 和 `/hooks` 检查技能和 6 个钩子。用 `/sld:sld 评审这个页面` 调用。更新时在系统终端执行以下两行。
+
+```sh
+claude plugin marketplace update selflearning-design
+claude plugin update sld@selflearning-design
+```
+
+**Claude Chat 和 Cowork** 可在有权限时通过 [Customize → Plugins → Add marketplace](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) 添加 `Bluenessdrops/SelfLearningDesign-Plugin`，安装 SLD 后在技能菜单选用。网页版和桌面 Chat 不运行钩子，仅在能访问公开资料时做轻量咨询。Cowork 需要在其执行环境中另验 Node.js、Git、资料访问权限及钩子。终端本地安装不会自动给聊天账号添加插件。
+
+### Cursor
+
+用 [Cursor 本地插件](https://github.com/cursor/plugins/blob/main/create-plugin/skills/create-plugin-scaffold/SKILL.md) 安装到 `~/.cursor/plugins/local/sld`。在空目录里运行以下命令。
+
+```sh
+git clone --depth 1 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin.git
+node SelfLearningDesign-Plugin/install.mjs cursor
+```
+
+重载窗口，在插件与 [Hooks](https://cursor.com/docs/hooks) 中检查 SLD 和 6 个钩子。在已打开的单根工作区里新建 Agent 对话，输入 `请用 SLD 评审这张图`。在首个工作区根目录运行技能命令。安装器使用绝对路径，移动插件后需要在目标位置重新安装。更新时在最新干净副本中重跑安装器。
+
+### Gemini CLI
+
+在系统终端运行 [扩展安装命令](https://geminicli.com/docs/extensions/reference/)。检查来源与权限，在新会话里用 `/extensions list`、`/skills list` 和 `/hooks panel` 确认扩展、技能与 5 个钩子，输入 `/sld 评审这个页面`。只安装扩展一次，无需单独安装技能。
+
+```sh
+gemini extensions install https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
+```
+
+更新使用 `gemini extensions update sld`，随后重启 CLI。[Google 正在将 Gemini CLI 迁往 Antigravity](https://geminicli.com/)。此入口供仍可用的 Gemini CLI 环境使用，AGY 用户请按上方 AGY 步骤安装。
+
+### 其他客户端的 Skill 安装
+
+此表提供独立技能和本地脚本。**没有自动拦截**，需要客户端能运行 Node.js 与 Git，并按照 [制作流程](plugins/sld/skills/sld/workflow.md) 手动检查。以下示例安装 GitHub Copilot 版。其他客户端只替换第二行末尾的 `copilot`，只装目标客户端。
+
+```sh
+git clone --depth 1 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin.git
+node SelfLearningDesign-Plugin/install.mjs copilot
+```
+
+| 客户端 | 安装参数 | 默认技能位置 |
+| --- | --- | --- |
+| [GitHub Copilot（VS Code / CLI）](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) | `copilot` | `~/.copilot/skills/sld` |
+| [OpenCode](https://opencode.ai/docs/skills/) | `opencode` | `~/.config/opencode/skills/sld` |
+| [Cline](https://docs.cline.bot/customization/skills) | `cline` | `~/.cline/skills/sld` |
+| [Kiro](https://kiro.dev/docs/skills/) | `kiro` | `~/.kiro/skills/sld` |
+| [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/skills/) | `qwen` | `~/.qwen/skills/sld` |
+| [OpenClaw](https://docs.openclaw.ai/tools/skills) | `openclaw` | `~/.openclaw/skills/sld` |
+| [Devin](https://docs.devin.ai/desktop/devin-local/customizations) | `devin` | `~/.config/devin/skills/sld` |
+| Windsurf 旧版 | `windsurf` | `~/.codeium/windsurf/skills/sld` |
+
+重启或刷新技能，选择 `sld` 并明确说“请用 SLD”。同一客户端的不同界面可能共用技能目录。更新时使用最新干净副本和相同参数，安装器会保留上版备份，检测到手动修改时停止。目录有定制时可追加 `--output <技能父目录>`。不支持本地命令的聊天客户端无法执行这套脚本。
+
 ## 检查是否装好
 
 开一个新会话，选择上表的技能，粘贴这句。
@@ -179,12 +255,15 @@ dsh plugin --profile desktop update dsh-selflearning-design
 
 - 每个新任务重新核实默认分支，权限恢复后优先使用本机配置库。进行中的任务锁定已选来源和版本，避免中途混用。插件代码和知识库分别更新。
 - 本地数据默认保存在 Windows 的 `%USERPROFILE%\Documents\Codex\SLD-User` 或其他系统的 `~/.local/share/selflearningdesign`。可将 `SLD_HOME` 指向个人专用的绝对路径。目录里的 `profile.json` 记录仓库名，可选的 `plan` 字段优先于仓库中的阅读清单。
+- 新适配器的默认目录为以上目录下的 `clients/<客户端参数>`，Claude 使用 `claude`，Gemini CLI 使用 `gemini`。需沿用原资料时，在允许使用资料的客户端单独配置仓库，或明确将该进程的 `SLD_HOME` 指向已有资料目录。系统级设置会影响多个客户端。
 - 本机保留浅层 Git 对象、资料快照和任务记录。不要将这个目录放进共享项目、公共仓库或安装包。撤销 GitHub 权限不会删除已下载的副本。仅授权可信人员。读取的片段会进入当前 AI 会话，请确认资料允许在此环境使用。
 - 钩子覆盖已识别的 Figma、FigJam 和生图工具调用。只读标记采用启发式检查，无法约束任意脚本或证明模型理解了规则。工具名称变化、钩子禁用或超时时，应手动核对结果。
 
 ## 测试
 
-在本仓库根目录运行 `node --test tests/plugin.test.mjs tests/clients.test.mjs`。测试使用临时目录，不需要 GitHub 账号或真实知识库。
+在本仓库根目录运行 `node --test`。自动测试使用临时目录和模拟事件。修改共享代码后执行 `node adapters/build.mjs` 同步 Claude 和 Gemini 文件，再用 `node adapters/build.mjs --check` 检查一致性。
+
+0.6.0 已用 Claude Code 2.1.351 和 Gemini CLI 0.74.0 在独立配置下验证本地安装与技能发现。Cursor 验证了安装包和模拟钩子。独立 Skill 验证了安装路径和脚本入口。未逐端登录或实测真实生图，使用时按上文检查。
 
 ## 开源许可
 
