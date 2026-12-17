@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sld",
-  "version": "0.3.0",
-  "description": "SelfLearningDesign for Codex · 连接自己的 GitHub 设计知识库，按任务读取规范并核对交付证据。",
+  "version": "0.4.0",
+  "description": "SelfLearningDesign for Codex · 默认使用公开设计知识库，也可连接自己的 GitHub 仓库。",
   "author": {
     "name": "Bluenessdrops"
   },
@@ -12,7 +12,7 @@
       "hooks": "./hooks/hooks.json",
       "interface": {
         "displayName": "SLD · SelfLearningDesign",
-        "shortDescription": "用自己的知识库开展设计、延展和评审",
+        "shortDescription": "用公开或自选知识库开展设计、延展和评审",
         "longDescription": "一次选择 SLD 即可按任务调取设计知识。先看已有产品，写入前列出本次约束，批量前验证代表稿，最后核对最新证据。",
         "developerName": "Bluenessdrops",
         "category": "Design",

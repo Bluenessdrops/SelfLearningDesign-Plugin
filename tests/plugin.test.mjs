@@ -5,7 +5,7 @@ import path from 'node:path'
 import os from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {cli,hook} from '../plugins/sld/skills/sld/scripts/sld.mjs'
-import {home,safePath} from '../plugins/sld/skills/sld/scripts/source.mjs'
+import {home,safePath,profile,selectSource,accessDenied,describe} from '../plugins/sld/skills/sld/scripts/source.mjs'
 
 function fixture(t){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'sld-test-'))
@@ -16,10 +16,66 @@ function fixture(t){
   return {env,root,run}
 }
 
-test('no implicit owner and no bundled knowledge',t=>{
+test('fresh installs only request the public repository and never write a profile',t=>{
   const {env,root}=fixture(t)
-  assert.throws(()=>cli(['source'],env,root),/未连接/)
-  assert.throws(()=>cli(['start','extend','Example','local'],env,root),/未连接/)
+  const seen=[]
+  const src=selectSource(env,profile(env),undefined,(_,p)=>{seen.push(p);return {id:'a'.repeat(40)}})
+  assert.deepEqual(seen,[{repository:'Bluenessdrops/SelfLearningDesign'}])
+  assert.match(describe(src),/公开库 .*--pin=public:/s)
+  assert.deepEqual(fs.readdirSync(root),[])
+})
+
+test('access failure discards the configured plan and stays public for the whole task',t=>{
+  const {env}=fixture(t)
+  const configured={repository:'example/team',plan:{base:['team-only.md']}}
+  const id='a'.repeat(40)
+  const denied=Object.assign(new Error('denied'),{code:'SLD_ACCESS'})
+  const seen=[]
+  const src=selectSource(env,configured,undefined,(_,p)=>{
+    seen.push(p)
+    if(p===configured)throw denied
+    return {id,root:'public-snapshot'}
+  })
+  assert.deepEqual(seen,[configured,{repository:'Bluenessdrops/SelfLearningDesign'}])
+  assert.equal(src.fallback,true)
+  const text=describe(src)
+  assert(!text.includes('example/team'))
+  const pin=text.split('--pin=')[1]
+  const resumed=selectSource(env,configured,pin,(_,p,commit)=>{
+    assert.deepEqual(p,{repository:'Bluenessdrops/SelfLearningDesign'})
+    assert.equal(commit,id)
+    return {id}
+  })
+  assert(resumed.public)
+  const fresh=selectSource(env,configured,undefined,(_,p)=>{
+    assert.equal(p,configured)
+    return {id}
+  })
+  assert(!fresh.public)
+})
+
+test('locked sources, explicit opt-out and unrelated failures cannot switch',()=>{
+  const p={repository:'example/team'}
+  for(const [config,pin,code] of [
+    [p,'b'.repeat(40),'SLD_ACCESS'],[{...p,publicFallback:false},undefined,'SLD_ACCESS'],
+    [p,undefined,'ENETUNREACH'],[p,undefined,'BAD_PLAN'],
+    [{repository:'Bluenessdrops/SelfLearningDesign'},undefined,'SLD_ACCESS']
+  ]){
+    const error=Object.assign(new Error('test'),{code})
+    let calls=0
+    assert.throws(()=>selectSource({},config,pin,()=>{calls++;throw error}),e=>e===error)
+    assert.equal(calls,1)
+  }
+  assert.throws(()=>selectSource({},p,'public:bad'),/无效版本/)
+  assert.throws(()=>selectSource({},{...p,publicFallback:false},'public:'+'b'.repeat(40)),/只允许/)
+  assert(accessDenied('fatal: unable to get password from user'))
+  assert(accessDenied("fatal: could not read Username for 'https://github.com': terminal prompts disabled"))
+  assert(accessDenied('remote: Repository not found.'))
+  assert(!accessDenied('Could not resolve host: github.com'))
+  assert(!accessDenied('SSL certificate problem'))
+})
+
+test('no bundled knowledge',()=>{
   const plugin=fileURLToPath(new URL('../plugins/sld/',import.meta.url))
   function list(dir){
     return fs.readdirSync(dir,{withFileTypes:true}).flatMap(x=>{
@@ -49,12 +105,14 @@ test('credentials, arbitrary URLs and unsafe paths are rejected',t=>{
 })
 
 test('explicit request blocks early writes, leaving unrelated work alone',t=>{
-  const {run}=fixture(t)
+  const {run,env}=fixture(t)
+  fs.mkdirSync(env.SLD_HOME)
+  fs.writeFileSync(path.join(env.SLD_HOME,'profile.json'),'{}')
   const draft={tool_name:'mcp__figma__use_figma',tool_input:{description:'[SLD:draft] example'}}
   assert.deepEqual(run('UserPromptSubmit',{prompt:'hello'}),{})
   assert.deepEqual(run('PreToolUse',draft),{})
   const r=run('UserPromptSubmit',{prompt:'$sld:sld design'})
-  assert.match(r.hookSpecificOutput.additionalContext,/未连接/)
+  assert.match(r.hookSpecificOutput.additionalContext,/配置无效/)
   for(const tool of [draft,{tool_name:'image_gen__imagegen'}]){
     assert.equal(run('PreToolUse',tool).hookSpecificOutput.permissionDecision,'deny')
   }

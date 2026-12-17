@@ -9,6 +9,26 @@ const read=p=>fs.readFileSync(p,'utf8')
 const sha=/^[a-f0-9]{40}$/
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const validName=/^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9_][a-z0-9_.-]{0,99}$/i
+const publicRepo='Bluenessdrops/SelfLearningDesign'
+const publicProfile=Object.freeze({repository:publicRepo})
+const isPublic=p=>p.repository.toLowerCase()===publicRepo.toLowerCase()
+
+// Only links from the public repository's AGENTS.md. Its own plan takes precedence.
+const publicPlan={
+  products:'设计档案/产品',records:['产品档案.md'],
+  base:['设计档案/协作偏好.md','设计档案/产品索引.md'],
+  packs:{
+    concept:['设计规范/UI产品定调指南.md','设计理论/UI美感理论.md'],
+    extend:['设计规范/UI设计一致性与延展规范.md'],
+    platform:['设计规范/UI设计一致性与延展规范.md'],
+    ui:['设计规范/UI基础设计检查.md'],
+    figma:['平台/Figma执行与复核.md'],
+    component:['设计规范/设计变量与Token规范.md','设计规范/项目专属设计规范生成指南.md'],
+    assets:['设计规范/素材复用与资产管理规范.md','设计规范/平面素材生成与应用规范.md'],
+    interaction:['设计理论/UI交互设计理论.md'],
+    review:['设计规范/设计自省与批判性评审规范.md','设计规范/UI交付验收规范.md']
+  }
+}
 
 export function home(env){
   const base=env.SLD_HOME||(process.platform==='win32'
@@ -19,7 +39,7 @@ export function home(env){
 }
 export function profile(env){
   const file=path.join(home(env),'profile.json')
-  assert(fs.existsSync(file),'未连接知识库。请指定你有权访问的 GitHub 仓库，运行 configure OWNER/REPO。')
+  if(!fs.existsSync(file))return publicProfile
   const p=JSON.parse(read(file))
   assert(typeof p.repository==='string'&&validName.test(p.repository),'知识库配置无效。请用 OWNER/REPO 格式，不要提供凭据。')
   return p
@@ -27,7 +47,8 @@ export function profile(env){
 function mkdir(p){ fs.mkdirSync(p,{recursive:true,mode:0o700}) }
 function storage(env,p){
   // A change to the selected source or the private reading plan creates a new cache namespace.
-  return path.join(home(env),'sources',digest(JSON.stringify(p)))
+  const key=isPublic(p)?[p,publicPlan]:p
+  return path.join(home(env),'sources',digest(JSON.stringify(key)))
 }
 export function configure(env,repository){
   assert(typeof repository==='string'&&validName.test(repository),'请提供 GitHub 的 OWNER/REPO，不能填写 URL 或访问令牌。')
@@ -36,17 +57,24 @@ export function configure(env,repository){
   const file=path.join(dir,'profile.json')
   assert(!fs.existsSync(file),'已有配置。修改前请先核实 '+file+'。')
   const p={repository}
-  const checked=refresh(env,p)
+  const checked=selectSource(env,p)
+  if(checked.fallback)return '指定仓库无法访问，未保存配置。\n'+describe(checked)
   fs.writeFileSync(file,JSON.stringify(p,null,2)+'\n',{flag:'wx',mode:0o600})
   return describe(checked)
 }
-function git(cwd,args,input){
-  const env={...process.env,GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'never',GIT_OPTIONAL_LOCKS:'0'}
+export function accessDenied(message){
+  return /authentication failed|repository not found|unable to get password from user|could not read (username|password).*terminal prompts disabled|requested URL returned error: (401|403|404)\b|access denied|permission to .* denied/i.test(message)
+}
+function git(cwd,args,input,anonymous=false){
+  const env={...process.env,LC_ALL:'C',GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'never',GIT_OPTIONAL_LOCKS:'0'}
   for(const k of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_OBJECT_DIRECTORY','GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_COMMON_DIR','GIT_ASKPASS','SSH_ASKPASS'])delete env[k]
-  const r=spawnSync('git',['-c','core.hooksPath='+path.join(cwd,'disabled-hooks'),'-c','protocol.allow=never','-c','protocol.https.allow=always','-c','credential.interactive=false',...args],{cwd,env,windowsHide:true,input,timeout:18000,maxBuffer:128*1024*1024})
+  const auth=anonymous?['-c','credential.helper=','-c','http.extraHeader=']:[]
+  const r=spawnSync('git',['-c','core.hooksPath='+path.join(cwd,'disabled-hooks'),'-c','protocol.allow=never','-c','protocol.https.allow=always','-c','credential.interactive=false',...auth,...args],{cwd,env,windowsHide:true,input,timeout:18000,maxBuffer:128*1024*1024})
   if(r.error||r.status!==0){
     // Avoid reproducing stderr: Git and local helpers can print private URLs.
-    throw new Error(r.error?.code==='ENOENT'?'找不到 Git。':'无法核实知识库访问权限或版本。请检查自己的 Git 登录、仓库权限和网络。本次未使用缓存。')
+    const err=new Error(r.error?.code==='ENOENT'?'找不到 Git。':'无法核实知识库访问权限或版本。请检查自己的 Git 登录、仓库权限和网络。本次未使用缓存。')
+    if(!r.error && accessDenied(r.stderr?.toString('utf8')))err.code='SLD_ACCESS'
+    throw err
   }
   return r.stdout
 }
@@ -58,7 +86,7 @@ export function safePath(n){
 const modules=['concept','extend','platform','ui','figma','component','assets','interaction','review']
 function planFor(root,p){
   const file=path.join(root,'sld-plan.json')
-  const data=p.plan??(fs.existsSync(file)?JSON.parse(read(file)):{})
+  const data=p.plan??(fs.existsSync(file)?JSON.parse(read(file)):isPublic(p)?publicPlan:{})
   const base=['AGENTS.md',...(data.base||[])]
   const packs=Object.fromEntries(modules.map(key=>[key,data.packs?.[key]||[]]))
   for(const group of [base,...Object.values(packs)]){
@@ -93,7 +121,7 @@ function snapshot(dir,id){
 function fetchDocs(dir,url,id,p){
   const db=path.join(dir,'objects.git')
   if(!fs.existsSync(path.join(db,'HEAD')))git(dir,['init','--bare',db])
-  const cmd=(args,input)=>git(dir,['--git-dir='+db,...args],input)
+  const cmd=(args,input)=>git(dir,['--git-dir='+db,...args],input,isPublic(p))
   cmd(['fetch','--no-tags','--no-write-fetch-head','--depth=1','--no-recurse-submodules',url,id])
   const listing=cmd(['ls-tree','-rz','-l',id]).toString('utf8')
   const items=[],names=new Set()
@@ -138,7 +166,7 @@ function refresh(env,p,pin){
   if(fs.existsSync(lock)&&Date.now()-fs.statSync(lock).mtimeMs>120000)fs.unlinkSync(lock)
   const fd=fs.openSync(lock,'wx',0o600)
   try{
-    const head=git(dir,['ls-remote','--exit-code',url,'HEAD']).toString('utf8').trim().split(/\s+/)[0]
+    const head=git(dir,['ls-remote','--exit-code',url,'HEAD'],undefined,isPublic(p)).toString('utf8').trim().split(/\s+/)[0]
     assert(sha.test(head),'未取得默认分支提交号。')
     const id=pin||head
     assert(sha.test(id),'无效版本。')
@@ -146,7 +174,26 @@ function refresh(env,p,pin){
     return {...snapshot(dir,id),mode:pin?'pinned':'online'}
   }finally{fs.closeSync(fd);fs.unlinkSync(lock)}
 }
-export function resolveSource(env,pin){return refresh(env,profile(env),pin)}
+// A public pin must remain public even when access to the configured source returns.
+export function selectSource(env,p,pin,load=refresh){
+  const forced=pin?.startsWith('public:')
+  const id=forced?pin.slice(7):pin
+  assert(id===undefined||sha.test(id),'无效版本。')
+  const configured=!isPublic(p)
+  assert(!(forced&&configured&&p.publicFallback===false),'当前配置只允许使用本机配置库。请重新核实来源。')
+  if(forced||!configured){
+    const selected=forced&&configured?publicProfile:p
+    return {...load(env,selected,id),public:true,fallback:configured}
+  }
+  try{return load(env,p,id)}
+  catch(error){
+    if(id||error.code!=='SLD_ACCESS'||p.publicFallback===false)throw error
+    return {...load(env,publicProfile),public:true,fallback:true}
+  }
+}
+export function resolveSource(env,pin){return selectSource(env,profile(env),pin)}
 export function describe(src){
-  return 'SLD · '+(src.mode==='online'?'已核对 GitHub 默认分支':'本任务锁定版本')+' · '+src.id.slice(0,10)+'\n资料根目录 '+src.root+'\n--pin='+src.id
+  const label=src.public?(src.fallback?'已切换到公开库 ':'公开库 ')+publicRepo:'本机配置库'
+  const pin=(src.public?'public:':'')+src.id
+  return 'SLD · '+label+' · '+(src.mode==='online'?'已核对 GitHub 默认分支':'本任务锁定版本')+' · '+src.id.slice(0,10)+'\n资料根目录 '+src.root+'\n--pin='+pin
 }
