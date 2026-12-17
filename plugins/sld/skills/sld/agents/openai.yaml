@@ -1,6 +1,6 @@
 interface:
   display_name: "SLD · SelfLearningDesign"
-  short_description: "按需读取公开或自选知识库的设计规范，跟踪制作进度和交付证据"
-  default_prompt: "请用 $sld 先核对适用规范和已有版本，再处理本次设计任务。"
+  short_description: "按交付物选择独立的需求原型或 UI 设计流程"
+  default_prompt: "请用 $sld 判断本次交付的是需求原型还是 UI 设计，仅使用对应流程。"
 policy:
   allow_implicit_invocation: false

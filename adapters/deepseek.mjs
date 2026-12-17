@@ -31,7 +31,7 @@ export function apply(ctx){
     let turn=turns.get(agent)
     if(!turn&&event==='SessionStart')turn='resume'
     const cwd=await ctx.workingDirectory.ensure(agent,signal)
-    return hook({session_id,cwd,hook_event_name:event,turn_id:turn,...fields},process.env,{deferSource:true})
+    return hook({session_id,cwd,hook_event_name:event,turn_id:turn,...fields},process.env,{viaSkill:fields.viaSkill})
   }
   function contextOf(result){
     const detail=result.hookSpecificOutput?.additionalContext
@@ -74,7 +74,7 @@ export function apply(ctx){
     const downstream=await next()
     if(exec.agent&&exec.name==='skill'&&exec.arguments?.name==='sld'&&!result?.isError&&downstream.kind==='accept'){
       if(!turns.has(exec.agent))turns.set(exec.agent,randomUUID())
-      const entry=await dispatch(exec.agent,'UserPromptSubmit',{prompt:'/sld'},exec.signal)
+      const entry=await dispatch(exec.agent,'UserPromptSubmit',{prompt:'/sld',viaSkill:true},exec.signal)
       const extra=contextOf(entry)
       return extra?{...downstream,additionalContexts:[...(downstream.additionalContexts||[]),extra]}:downstream
     }

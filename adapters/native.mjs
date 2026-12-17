@@ -80,7 +80,7 @@ export function dispatch(e,env=process.env){
   const turn_id=client==='cursor'?e.generation_id:e.prompt_id||e.turn_id
   const fields={session_id:session,cwd,turn_id}
   const run=(hook_event_name,extra={})=>hook({...fields,hook_event_name,...extra},clientEnv(env),
-    {deferSource:true,latestPrompt:true,viaSkill:selection})
+    {latestPrompt:true,viaSkill:selection})
   let result={}
   if(selection&&receipt&&!receipt.isError){
     result=run('UserPromptSubmit',{prompt:'/sld'})
@@ -107,7 +107,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     input=JSON.parse(fs.readFileSync(0,'utf8').replace(/^\uFEFF/,''))
     console.log(JSON.stringify(dispatch(input)))
   }catch{
-    const reason='SLD 无法核对设计任务。请检查工作区、权限及 SLD_HOME。'
+    const reason='SLD 无法核对任务。请检查工作区、权限及 SLD_HOME。'
     if(!input){console.error(reason);process.exitCode=2}
     else if(events[client]?.[input.hook_event_name]==='PreToolUse')console.log(JSON.stringify(denied(reason)))
     else console.log(JSON.stringify({systemMessage:reason}))

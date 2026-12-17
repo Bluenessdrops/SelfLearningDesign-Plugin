@@ -2,7 +2,43 @@
 
 [简体中文](README.md) · **English** · [GPL-3.0-only](LICENSE)
 
-Use the same design guidelines in Codex, Antigravity, DeepSeek Harness, Claude Code, Cursor and Gemini CLI. [Eight other clients](#skill-installation-for-other-clients) have standalone skills. SLD selects reading material for each task, records constraints before editing, and helps you check both the structure and the rendered result. New installations use the [public SelfLearningDesign library](https://github.com/Bluenessdrops/SelfLearningDesign). No GitHub account is required.
+Choose SLD once for requirements, prototypes or production UI in Codex, Antigravity, DeepSeek Harness, Claude Code, Cursor and Gemini CLI. [Eight other clients](#skill-installation-for-other-clients) have standalone skills. The [public PRD library](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) and [public design library](https://github.com/Bluenessdrops/SelfLearningDesign) work without a GitHub account.
+
+## How SLD works
+
+```text
+Select SLD and describe the deliverable
+  |
+  +-- Explicit prd or design ----------------------------------+
+  +-- Automatic routing                                        |
+        +-- Separate input materials from the requested output |
+        +-- Keep the current object for follow-up edits         |
+        +-- Ask if the intended output is still unclear -------+
+                                                               |
+                                      Choose one workflow <----+
+                                   /                       \
+                         prd / requirements           design / production UI
+                          PRD SKILL.md                  Design AGENTS.md
+                                 |                              |
+                       Specs and prototypes          UI directions and assets
+                                 |                              |
+                       Check rules and states        Check visuals and behavior
+                                   \                       /
+                                  Finish the current task
+                                 Switch and pin a fresh source
+                                   only for another stage
+```
+
+The router suggests a mode before connecting. Your AI checks it against the requested output. Reviews are read-only. For production work, hooks check recorded reading, plans and evidence for supported tools. Without hooks the AI follows the skill instructions manually.
+
+| Example | Workflow |
+| --- | --- |
+| Adjust the colors of this annotated requirements board | `prd` keeps the board’s annotations and states |
+| Turn this prototype into production UI | `design` uses the prototype as input |
+| Write a PRD from these mockups | `prd` uses the requirements library’s own guidelines |
+| Draft a prototype and then produce the UI | Finish `prd`, then start a separate `design` task |
+
+You can specify a mode after your client's SLD command. Try `$sld:sld prd Check recovery after payment failure` in Codex, `/sld:sld design Create a settings screen` in Claude Code or `/sld prd Draw a wireframe` in Gemini CLI.
 
 ## Copy this into your client
 
@@ -13,7 +49,7 @@ Please install this plugin for me.
 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 
 Detect my current client and install only its version from the README. Preserve my settings.
-Verify the skill and applicable hooks. Test the public library with a temporary SLD_HOME. Do not read personal documents or generate images. Report whether automatic tool blocking is available.
+Verify the skill and applicable hooks. Test both public libraries separately with a temporary SLD_HOME. Do not read personal documents or generate images. Report whether automatic tool blocking is available.
 ```
 
 Keep passwords and access tokens out of chat. Review permission and trust prompts yourself. If your client cannot run commands, follow the [manual installation steps](#install-by-client).
@@ -185,7 +221,7 @@ Update with `gemini extensions update sld` and restart the CLI. [Google is trans
 
 ### Skill installation for other clients
 
-These packages include the skill and local scripts. **No automatic tool blocking.** The client needs Node.js and Git access. Follow the [manual workflow](plugins/sld/skills/sld/workflow.md). This example installs the GitHub Copilot version. For another client replace `copilot` at the end of the second line with one target below.
+These packages include the skill and local scripts. **No automatic tool blocking.** The client needs Node.js and Git access. Follow the [PRD workflow](plugins/sld/skills/sld/prd.md) or [design workflow](plugins/sld/skills/sld/workflow.md). This example installs the GitHub Copilot version. For another client replace `copilot` at the end of the second line with one target below.
 
 ```sh
 git clone --depth 1 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin.git
@@ -215,9 +251,13 @@ Check whether the SLD session argument was supplied. Keep document contents
 private. Do not generate images or edit any designs.
 ```
 
-A fresh installation should show the public library name and commit. If you configured your own repository, check which source SLD selected. Reading a document verifies connectivity. Automatic checks also require loaded hooks, permission to execute them, and matching tool names. Without hooks, follow the [manual workflow](plugins/sld/skills/sld/workflow.md).
+A fresh installation should show the public library name and commit. If you configured your own repository, check which source SLD selected. Reading a document verifies connectivity. Automatic checks also require loaded hooks, permission to execute them, and matching tool names. Without hooks, follow the [PRD workflow](plugins/sld/skills/sld/prd.md) or [design workflow](plugins/sld/skills/sld/workflow.md).
 
 ## How SLD selects a library
+
+**Requirements and prototypes** use [PRD-VisualizedSkills-Public](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) anonymously by default. A custom PRD source must be accessible or the workflow stops. PRD commits use a separate `prd:` prefix and cannot be used for design.
+
+**Production UI** follows the design source rules below.
 
 | At the start of a new task | What SLD does |
 | --- | --- |
@@ -229,6 +269,16 @@ A fresh installation should show the public library name and commit. If you conf
 The public library has a separate snapshot and reading plan. When using it, base project decisions only on public evidence. To require your configured repository, set `"publicFallback": false` in your personal `profile.json`.
 
 ## Connect your own repository (optional)
+
+For requirements, select SLD and replace `OWNER/REPO` below. Put a nonempty `SKILL.md` at the root of the default branch with relative links to your guides.
+
+```text
+Use SLD to configure OWNER/REPO as my PRD library. Check only that connection and preserve my design settings.
+```
+
+Alternatively, run `node scripts/sld.mjs configure prd OWNER/REPO` in the skill directory. SLD preserves existing settings in the separate local `prd.json`. Update the repository you use for PRD rules. Private and public copies do not sync automatically.
+
+**Connect your design library**
 
 1. Choose a trusted GitHub repository you can read. Put a nonempty `AGENTS.md` at the root of its default branch with design principles and links to relevant documents.
 2. Confirm that local Git can read it over HTTPS. Use your own Git credential manager for private access. Keep tokens out of chat, repository names, and plugin files.
@@ -243,7 +293,9 @@ Alternatively, run `node scripts/sld.mjs configure OWNER/REPO` from the plugin�
 
 ## Optional reading plan
 
-Add `sld-plan.json` to the root of your knowledge repository. The example below loads a general guide, selects specific sections for extension work, and adds a checklist for review. Replace the paths with files from your repository.
+The PRD entry selects guides through `SKILL.md`. A PRD repository can declare mandatory reading in `sld-plan.json` using `base`, `packs.board`, `packs.document` and `packs.review`. The AI can select new Markdown guides with `add doc` without a plugin release. Hooks only verify registered documents and plan entries.
+
+Add `sld-plan.json` to the root of your design repository. The example below loads a general guide, selects specific sections for extension work, and adds a checklist for review. Replace the paths with files from your repository.
 
 ```json
 {
@@ -269,7 +321,7 @@ Section numbers start at 1 and follow Markdown level-two headings (`## `). SLD a
 
 Run `node --test` in the repository root. Tests use temporary directories and simulated events. After editing the shared code, run `node adapters/build.mjs` to sync the Claude and Gemini packages, then `node adapters/build.mjs --check` to detect drift.
 
-For 0.6.0, local installation and skill discovery were checked with Claude Code 2.1.351 and Gemini CLI 0.74.0 in isolated profiles. Cursor checks covered the package and simulated hooks. Standalone skill tests covered installation paths and script entry points. Live image generation and signed-in sessions across all clients remain unverified.
+Version 0.7.0 adds tests for routing, mode switches, PRD documents and annotated boards. Tests use simulated tool results. Verify live canvas edits and image generation separately in your client.
 
 ## License
 

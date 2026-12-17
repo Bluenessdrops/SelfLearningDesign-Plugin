@@ -7,7 +7,7 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n')
 const json=x=>JSON.stringify(x,null,2)+'\n'
 const {name,version,author,repository,license}=JSON.parse(read('plugins/sld/plugin.json'))
 const info={name,version,author,repository,license,
-  description:'SelfLearningDesign · Read design guidelines on demand and check Figma and image tool calls.'}
+  description:'SelfLearningDesign · Route requirements and prototypes separately from UI design.'}
 const base='plugins/sld/skills/sld/'
 const match='.*([Ff][Ii][Gg][Mm][Aa]|[Ff]ig[Jj]am|[Ii]mage|[Mm][Cc][Pp]|[Ss]kill|generate_diagram|get_screenshot|get_metadata|get_design_context|get_variable_defs|create_new_file|upload_assets|generate_vector_illustration).*'
 
@@ -60,11 +60,12 @@ export function filesFor(client,target){
   const files=new Map()
   function add(name,body){files.set(name,Buffer.from(body))}
   if(!gemini)add('LICENSE',read('LICENSE'))
-  for(const doc of ['SKILL.md','workflow.md'])add(prefix+doc,read(base+doc))
+  for(const doc of ['SKILL.md','prd.md','workflow.md'])add(prefix+doc,read(base+doc))
   add(prefix+'scripts/sld.mjs',entry(client))
   if(!gemini){
     add(prefix+'scripts/core.mjs',read(base+'scripts/sld.mjs'))
     add(prefix+'scripts/source.mjs',read(base+'scripts/source.mjs'))
+    add(prefix+'scripts/router.mjs',read(base+'scripts/router.mjs'))
   }
   if(claude||cursor){
     add('.'+client+'-plugin/plugin.json',json(info))
@@ -72,8 +73,8 @@ export function filesFor(client,target){
   }
   if(gemini){
     add('gemini-extension.json',json({name,version}))
-    add('commands/sld.toml','description = "SelfLearningDesign · UI, assets and design review"\n'+
-      'prompt = "Use SLD. Activate the sld skill and follow its workflow. {{args}}"\n')
+    add('commands/sld.toml','description = "SLD · Requirements, prototypes and UI design"\n'+
+      'prompt = "Use SLD {{args}}\\nActivate the sld skill and follow the selected workflow."\n')
   }
   if(claude||cursor||gemini)add('hooks/hooks.json',json(hooks(client,target)))
   return files
@@ -83,7 +84,7 @@ export function build(check=false){
   const files=filesFor('gemini')
   const folder='plugins/sld-claude'
   files.set('.claude-plugin/marketplace.json',Buffer.from(json({
-    name:'selflearning-design',owner:author,metadata:{description:'SelfLearningDesign skills and design checks'},
+    name:'selflearning-design',owner:author,metadata:{description:'SelfLearningDesign · PRD and design workflows'},
     plugins:[{name,source:'./'+folder,description:info.description}]
   })))
   for(const [key,value] of filesFor('claude'))files.set(folder+'/'+key,value)

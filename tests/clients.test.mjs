@@ -61,7 +61,7 @@ test('native installer is repeatable, refuses edited content and installs no kno
   assert.throws(()=>install('agy',path.join(root,'plugins')),/未改动/)
   assert.equal(fs.readFileSync(file,'utf8').at(-1),' ')
   const separate=install('dsh-skill',path.join(root,'skills'))
-  assert.deepEqual(fs.readdirSync(separate.target).sort(),['.sld-install.json','LICENSE','SKILL.md','scripts','workflow.md'])
+  assert.deepEqual(fs.readdirSync(separate.target).sort(),['.sld-install.json','LICENSE','SKILL.md','prd.md','scripts','workflow.md'])
   for(const manifest of [path.join(project,'package.json'),path.join(project,'plugins/sld/plugin.json'),path.join(dir,'plugin.json')]){
     assert.equal(json(manifest).license,'GPL-3.0-only')
   }
@@ -69,7 +69,7 @@ test('native installer is repeatable, refuses edited content and installs no kno
   for(const pkg of [path.join(project,'plugins/sld'),dir,separate.target]){
     assert.equal(fs.readFileSync(path.join(pkg,'LICENSE'),'utf8'),license)
   }
-  assert.deepEqual(fs.readdirSync(path.join(separate.target,'scripts')).sort(),['sld.mjs','source.mjs'])
+  assert.deepEqual(fs.readdirSync(path.join(separate.target,'scripts')).sort(),['router.mjs','sld.mjs','source.mjs'])
   assert.throws(()=>install('agy',path.join(root,'skills')))
 })
 
@@ -88,6 +88,9 @@ test('Antigravity translates direct and lazy MCP tools and stops once after a wr
     assert.equal(agy('PreToolUse',{toolCall,lastUserInput:'用SLD设计新资产'}).decision,'deny')
   }
   const run=task(ctx)
+  assert.match(agy('PreInvocation',{lastUserInput:'/sld 需求原型'}).injectSteps[0].systemMessage.systemMessage,/source prd/)
+  assert.match(run('route'),/source prd/)
+  run('route','design')
   const msg=run('start','extend','Demo','TEST')
   assert.equal(agy('PreToolUse',{toolCall:draft}).decision,'deny')
   run('read',msg.match(/read ([0-9a-f]{10})/)[1])
@@ -154,4 +157,12 @@ test('DSH blind review does not preload docs, native skill selection sets the se
   const selected=await post({isError:false},{name:'skill',arguments:{name:'sld'}})
   assert.match(selected.additionalContexts[0].content[0].text,/--session=dsh-/)
   assert.equal((await pre()).kind,'deny')
+})
+
+test('DSH keeps a PRD prompt after loading the native skill',async t=>{
+  const {task,step,post}=harness(t)
+  const result=await step('请用 SLD 根据设计稿反推需求文档')
+  const run=task(result.messages.at(-1).content[0].text)
+  await post({isError:false},{name:'skill',arguments:{name:'sld'}})
+  assert.match(run('route'),/source prd/)
 })

@@ -1,5 +1,5 @@
 {
-  "description": "在请求 SLD 时核实知识库版本，跟踪设计任务与验收。",
+  "description": "在连接资料前分流需求和设计，跟踪当前任务与验收。",
   "hooks": {
     "SessionStart": [
       {
@@ -21,7 +21,7 @@
             "type": "command",
             "command": "node \"${PLUGIN_ROOT}/hooks/sld.mjs\"",
             "timeout": 65,
-            "statusMessage": "核对 SLD 资料版本"
+            "statusMessage": "判断 SLD 任务类型"
           }
         ]
       }

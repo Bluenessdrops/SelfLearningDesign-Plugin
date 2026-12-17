@@ -87,7 +87,7 @@ test('no bundled knowledge',()=>{
   assert.deepEqual(list(plugin).sort(),[
     'LICENSE','hooks/hooks.json','hooks/sld.mjs','hooks/antigravity.mjs','plugin.json','skills/sld/SKILL.md',
     'skills/sld/agents/openai.yaml','skills/sld/scripts/sld.mjs',
-    'skills/sld/scripts/source.mjs','skills/sld/workflow.md'
+    'skills/sld/scripts/source.mjs','skills/sld/scripts/router.mjs','skills/sld/prd.md','skills/sld/workflow.md'
   ].sort())
 })
 
@@ -105,14 +105,15 @@ test('credentials, arbitrary URLs and unsafe paths are rejected',t=>{
 })
 
 test('explicit request blocks early writes, leaving unrelated work alone',t=>{
-  const {run,env}=fixture(t)
+  const {run,env,root}=fixture(t)
   fs.mkdirSync(env.SLD_HOME)
   fs.writeFileSync(path.join(env.SLD_HOME,'profile.json'),'{}')
   const draft={tool_name:'mcp__figma__use_figma',tool_input:{description:'[SLD:draft] example'}}
   assert.deepEqual(run('UserPromptSubmit',{prompt:'hello'}),{})
   assert.deepEqual(run('PreToolUse',draft),{})
   const r=run('UserPromptSubmit',{prompt:'$sld:sld design'})
-  assert.match(r.hookSpecificOutput.additionalContext,/配置无效/)
+  assert.match(r.hookSpecificOutput.additionalContext,/source design/)
+  assert.throws(()=>cli(['source','design','--session=demo'],env,root),/配置无效/)
   for(const tool of [draft,{tool_name:'image_gen__imagegen'}]){
     assert.equal(run('PreToolUse',tool).hookSpecificOutput.permissionDecision,'deny')
   }

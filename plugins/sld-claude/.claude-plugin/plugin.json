@@ -1,10 +1,10 @@
 {
   "name": "sld",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": {
     "name": "Bluenessdrops"
   },
   "repository": "https://github.com/Bluenessdrops/SelfLearningDesign-Plugin",
   "license": "GPL-3.0-only",
-  "description": "SelfLearningDesign · Read design guidelines on demand and check Figma and image tool calls."
+  "description": "SelfLearningDesign · Route requirements and prototypes separately from UI design."
 }

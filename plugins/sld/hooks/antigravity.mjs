@@ -15,7 +15,7 @@ export function antigravity(event,env=process.env){
   const {conversationId,cwd,hookEventName:kind,lastUserInput:prompt=''}=event
   if(!conversationId||!cwd)return {}
   const fields={session_id:'agy-'+key(conversationId),cwd,turn_id:key(prompt),prompt}
-  const run=(hook_event_name,other={})=>hook({...fields,hook_event_name,...other},env,{deferSource:true})
+  const run=(hook_event_name,other={})=>hook({...fields,hook_event_name,...other},env)
   if(kind==='SessionStart')return inject(run('SessionStart'))
   if(kind==='PreInvocation'){
     if(event.invocationNum>0)return {}

@@ -1,9 +1,9 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sld",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "GPL-3.0-only",
-  "description": "SelfLearningDesign for Codex · 默认使用公开设计知识库，也可连接自己的 GitHub 仓库。",
+  "description": "SelfLearningDesign for Codex · 自动分流需求原型和 UI 设计，支持独立 GitHub 知识库。",
   "author": {
     "name": "Bluenessdrops"
   },
@@ -13,8 +13,8 @@
       "hooks": "./hooks/hooks.json",
       "interface": {
         "displayName": "SLD · SelfLearningDesign",
-        "shortDescription": "用公开或自选知识库开展设计、延展和评审",
-        "longDescription": "一次选择 SLD 即可按任务调取设计知识。先看已有产品，写入前列出本次约束，批量前验证代表稿，最后核对最新证据。",
+        "shortDescription": "按交付物选择需求原型或 UI 设计流程",
+        "longDescription": "用 SLD 自动分流，或指定 prd 和 design。需求和设计独立配置、分开加载与验收。设计默认连接公开库，需求库由用户指定。",
         "developerName": "Bluenessdrops",
         "category": "Design",
         "capabilities": [
@@ -24,7 +24,7 @@
         "brandColor": "#16736D",
         "defaultPrompt": [
           "根据已有产品规范延展设置页，先核实适用的版本。",
-          "只评审这张界面，给出证据和待核实项。",
+          "检查这个需求原型的状态和异常分支。",
           "为新产品先做代表稿与极值态。"
         ]
       }

@@ -49,12 +49,14 @@ test('manual skill targets are independent, portable and refuse to overwrite edi
     const {target}=install(client,dirs[client])
     assert.equal(target,path.join(dirs[client],'sld'))
     assert(install(client,dirs[client]).unchanged)
-    assert.deepEqual(fs.readdirSync(target).sort(),['.sld-install.json','LICENSE','SKILL.md','scripts','workflow.md'])
+    assert.deepEqual(fs.readdirSync(target).sort(),['.sld-install.json','LICENSE','SKILL.md','prd.md','scripts','workflow.md'])
     const entry=path.join(target,'scripts/sld.mjs')
     const {clientEnv}=await import(pathToFileURL(entry))
     assert(clientEnv({}).SLD_HOME.endsWith(path.join('clients',client)))
     assert.equal(clientEnv({SLD_HOME:cwd}).SLD_HOME,cwd)
     assert.match(run(entry,cwd,{SLD_HOME:cwd},null,['help']),/configure/)
+    assert.match(run(entry,cwd,{SLD_HOME:cwd},null,['route','prd']),/source prd/)
+    assert.match(run(entry,cwd,{SLD_HOME:cwd},null,['route','design']),/source design/)
     fs.appendFileSync(path.join(target,'SKILL.md'),'local')
     assert.throws(()=>install(client,dirs[client]),/未改动/)
   }
@@ -107,6 +109,17 @@ async function setup(client,t){
 }
 
 for(const client of Object.keys(clients)){
+  test(client+' preserves a PRD decision through skill selection and rejects a design start',async t=>{
+    const {send,prompt,post,task,cursor,gemini}=await setup(client,t)
+    send(prompt,{prompt:gemini?'Use SLD prd review mockup':'/sld prd review mockup'})
+    if(!cursor)send(post,gemini?{tool_name:'activate_skill',tool_input:{name:'sld'},tool_response:{llmContent:'ok'}}:
+      {tool_name:'Skill',tool_input:{skill:'sld:sld'},tool_response:{success:true}})
+    assert.match(task('route'),/指定 prd/)
+    assert.throws(()=>task('start','extend','Demo','TARGET'),/分流/)
+    send(prompt,{prompt:'/sld 根据原型出正式 UI'})
+    assert.match(task('route'),/source design/)
+  })
+
   test(client+' permits a new request after a prompt without a turn identifier',async t=>{
     const {send,prompt,pre,asset,denied}=await setup(client,t)
     send(prompt,{prompt:'SLD 盲评',prompt_id:undefined,generation_id:undefined})
@@ -133,6 +146,7 @@ for(const client of Object.keys(clients)){
 
   test(client+' requires reading and planning, correlates results and stops only once',async t=>{
     const {send,task,denied,start,pre,post,stop,write,gemini,cursor,dir,cwd,env,session}=await setup(client,t)
+    task('route','design')
     const msg=task('start','extend','Demo','TARGET')
     assert(denied(send(pre,write)))
     task('read',msg.match(/read ([0-9a-f]{10})/)[1])

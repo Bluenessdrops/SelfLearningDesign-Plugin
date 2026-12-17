@@ -10,8 +10,10 @@ const sha=/^[a-f0-9]{40}$/
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const validName=/^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9_][a-z0-9_.-]{0,99}$/i
 const publicRepo='Bluenessdrops/SelfLearningDesign'
+const publicPrd='Bluenessdrops/PRD-VisualizedSkills-Public'
 const publicProfile=Object.freeze({repository:publicRepo})
-const isPublic=p=>p.repository.toLowerCase()===publicRepo.toLowerCase()
+const isPublic=p=>p.repository.toLowerCase()===(p.prd?publicPrd:publicRepo).toLowerCase()
+const entry=p=>p.prd?'SKILL.md':'AGENTS.md'
 
 // Only links from the public repository's AGENTS.md. Its own plan takes precedence.
 const publicPlan={
@@ -37,27 +39,31 @@ export function home(env){
   assert(path.isAbsolute(base),'SLD_HOME 必须为用户私有目录的绝对路径。')
   return path.resolve(base)
 }
-export function profile(env){
-  const file=path.join(home(env),'profile.json')
-  if(!fs.existsSync(file))return publicProfile
+export function profile(env,mode='design'){
+  assert(['design','prd'].includes(mode),'请选择 prd 或 design。')
+  const file=path.join(home(env),mode==='prd'?'prd.json':'profile.json')
+  if(!fs.existsSync(file))return mode==='prd'?{repository:publicPrd,prd:true}:publicProfile
   const p=JSON.parse(read(file))
   assert(typeof p.repository==='string'&&validName.test(p.repository),'知识库配置无效。请用 OWNER/REPO 格式，不要提供凭据。')
+  if(mode==='prd')return {repository:p.repository,prd:true}
+  assert(!p.prd,'设计配置不能使用 PRD 模式。')
   return p
 }
 function mkdir(p){ fs.mkdirSync(p,{recursive:true,mode:0o700}) }
 function storage(env,p){
   // A change to the selected source or the private reading plan creates a new cache namespace.
-  const key=isPublic(p)?[p,publicPlan]:p
+  const key=p.prd?['prd',p]:isPublic(p)?[p,publicPlan]:p
   return path.join(home(env),'sources',digest(JSON.stringify(key)))
 }
-export function configure(env,repository){
+export function configure(env,repository,mode='design'){
+  assert(['design','prd'].includes(mode),'请选择 prd 或 design。')
   assert(typeof repository==='string'&&validName.test(repository),'请提供 GitHub 的 OWNER/REPO，不能填写 URL 或访问令牌。')
   const dir=home(env)
   mkdir(dir)
-  const file=path.join(dir,'profile.json')
+  const file=path.join(dir,mode==='prd'?'prd.json':'profile.json')
   assert(!fs.existsSync(file),'已有配置。修改前请先核实 '+file+'。')
   const p={repository}
-  const checked=selectSource(env,p)
+  const checked=selectSource(env,mode==='prd'?{...p,prd:true}:p)
   if(checked.fallback)return '指定仓库无法访问，未保存配置。\n'+describe(checked)
   fs.writeFileSync(file,JSON.stringify(p,null,2)+'\n',{flag:'wx',mode:0o600})
   return describe(checked)
@@ -85,11 +91,12 @@ export function safePath(n){
   return n
 }
 const modules=['concept','extend','platform','ui','figma','component','assets','interaction','review']
-function planFor(root,p){
+export function planFor(root,p){
   const file=path.join(root,'sld-plan.json')
-  const data=p.plan??(fs.existsSync(file)?JSON.parse(read(file)):isPublic(p)?publicPlan:{})
-  const base=['AGENTS.md',...(data.base||[])]
-  const packs=Object.fromEntries(modules.map(key=>[key,data.packs?.[key]||[]]))
+  const data=p.plan??(fs.existsSync(file)?JSON.parse(read(file)):!p.prd&&isPublic(p)?publicPlan:{})
+  const base=[entry(p),...(data.base||[])]
+  const keys=p.prd?['board','document','review']:modules
+  const packs=Object.fromEntries(keys.map(key=>[key,data.packs?.[key]||[]]))
   for(const group of [base,...Object.values(packs)]){
     assert(Array.isArray(group),'清单中的模块必须是数组。')
     for(const item of group){
@@ -103,6 +110,7 @@ function planFor(root,p){
       }
     }
   }
+  if(p.prd)return {base,packs}
   const products=safePath(data.products||'products')
   const notes=safePath(data.notes||'notes')
   const records=data.records||['profile.md','visual.md']
@@ -113,10 +121,10 @@ function planFor(root,p){
   return {base,packs,products,notes,records,extras}
 }
 export function plan(root){return JSON.parse(read(path.join(root,'.plan.json')))}
-function snapshot(dir,id){
+function snapshot(dir,id,p){
   assert(sha.test(id),'无效版本。')
   const root=path.join(dir,id)
-  assert(fs.existsSync(path.join(root,'.plan.json'))&&fs.existsSync(path.join(root,'AGENTS.md')),'本机没有该知识库的完整版本。')
+  assert(fs.existsSync(path.join(root,'.plan.json'))&&fs.existsSync(path.join(root,entry(p))),'本机没有该知识库的完整版本。')
   return {id,root}
 }
 function fetchDocs(dir,url,id,p){
@@ -141,7 +149,7 @@ function fetchDocs(dir,url,id,p){
     assert(total<=100*1024*1024&&items.length<5000,'资料包超出本地上限。')
     items.push({oid,size:Number(size),name})
   }
-  assert(items.some(x=>x.name==='AGENTS.md'),'知识库根目录需要 AGENTS.md。')
+  assert(items.some(x=>x.name===entry(p)&&x.size),'知识库根目录需要非空的 '+entry(p)+'。')
   const raw=cmd(['cat-file','--batch'],items.map(x=>x.oid).join('\n')+'\n')
   const tmp=path.join(dir,'tmp-'+randomUUID())
   mkdir(tmp)
@@ -173,11 +181,15 @@ function refresh(env,p,pin){
     const id=pin||head
     assert(sha.test(id),'无效版本。')
     if(id===head&&!fs.existsSync(path.join(dir,id)))fetchDocs(dir,url,id,p)
-    return {...snapshot(dir,id),mode:pin?'pinned':'online'}
+    return {...snapshot(dir,id,p),mode:pin?'pinned':'online'}
   }finally{fs.closeSync(fd);fs.unlinkSync(lock)}
 }
 // A public pin must remain public even when access to the configured source returns.
 export function selectSource(env,p,pin,load=refresh){
+  if(p.prd){
+    assert(pin===undefined||/^prd:[a-f0-9]{40}$/.test(pin),'PRD 任务需要本库的 --pin=prd:版本。')
+    return {...load(env,p,pin?.slice(4)),prd:true,public:isPublic(p)}
+  }
   const forced=pin?.startsWith('public:')
   const id=forced?pin.slice(7):pin
   assert(id===undefined||sha.test(id),'无效版本。')
@@ -193,9 +205,10 @@ export function selectSource(env,p,pin,load=refresh){
     return {...load(env,publicProfile),public:true,fallback:true}
   }
 }
-export function resolveSource(env,pin){return selectSource(env,profile(env),pin)}
+export function resolveSource(env,pin,mode='design'){return selectSource(env,profile(env,mode),pin)}
 export function describe(src){
-  const label=src.public?(src.fallback?'已切换到公开库 ':'公开库 ')+publicRepo:'本机配置库'
-  const pin=(src.public?'public:':'')+src.id
+  const label=src.prd?(src.public?'PRD 公开库 '+publicPrd:'PRD 本机配置库'):
+    src.public?(src.fallback?'已切换到公开库 ':'公开库 ')+publicRepo:'本机配置库'
+  const pin=(src.prd?'prd:':src.public?'public:':'')+src.id
   return 'SLD · '+label+' · '+(src.mode==='online'?'已核对 GitHub 默认分支':'本任务锁定版本')+' · '+src.id.slice(0,10)+'\n资料根目录 '+src.root+'\n--pin='+pin
 }

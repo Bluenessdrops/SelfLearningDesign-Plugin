@@ -12,7 +12,7 @@ const read=p=>fs.readFileSync(p,'utf8')
 const plugin=JSON.parse(read(path.join(source,'plugin.json')))
 const marker='.sld-install.json'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
-const docs=['SKILL.md','workflow.md','scripts/source.mjs','scripts/sld.mjs']
+const docs=['SKILL.md','prd.md','workflow.md','scripts/source.mjs','scripts/sld.mjs','scripts/router.mjs']
 const fail=message=>{throw new Error(message)}
 
 export function destinations(home=os.homedir(),env=process.env){
@@ -43,7 +43,7 @@ function contents(client){
     result.set('plugin.json',Buffer.from(JSON.stringify({
       $schema:'https://antigravity.google/schemas/v1/plugin.json',
       name,version,author,repository,license,displayName:'SLD · SelfLearningDesign',
-      description:'按任务读取设计规范并核对制作和验收证据。'
+      description:'按交付物分流需求原型和正式 UI，分别读取与验收。'
     },null,2)+'\n'))
   }
   return result

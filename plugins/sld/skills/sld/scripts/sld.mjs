@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash, randomBytes, randomUUID} from 'node:crypto'
-import {resolveSource,describe,home,configure,plan} from './source.mjs'
+import {resolveSource,describe,home,configure,plan,safePath} from './source.mjs'
+import {selected,classify,domain,hint} from './router.mjs'
 
 const hash = text => createHash('sha256').update(text).digest('hex')
 const utf = file => fs.readFileSync(file,'utf8').replace(/\r\n?/g,'\n')
@@ -50,6 +51,10 @@ function related(file,keywords){
 }
 function sources(s){
   const {base,packs,extras}=plan(s.root)
+  if(s.mode==='prd'){
+    const files=[...base,...s.modules.flatMap(k=>packs[k]),...s.docs]
+    return [...new Map(files.map(f=>[JSON.stringify(f),f])).values()]
+  }
   const p=productFiles(s.root,s.product)
   const files=[...base,...p.candidates,...s.notes]
   for(const kind of s.modules) {
@@ -82,7 +87,7 @@ function blocks(s){
     ensure(raw.trim()&&(!keep||Math.max(...keep)<sections.length),'缺少文档或所需章节，请核实 '+file)
     const selected=keep?sections.filter((_,i)=>i===0||keep.includes(i)).join(''):raw
     const digest=hash(raw)
-    const epoch=packs.review.some(x=>(Array.isArray(x)?x[0]:x)===file)?s.rev:'base'
+    const epoch=packs.review.some(x=>(Array.isArray(x)?x[0]:x)===file)||s.reviewFile===file?s.rev:'base'
     const group=hash(JSON.stringify([file,keep,digest,epoch]))
     const parts=splitText(selected)
     parts.forEach((text,i)=>out.push({file,digest,id:group+'-'+i,no:i+1,total:parts.length,text}))
@@ -93,10 +98,10 @@ function missing(s){
   return blocks(s).filter(b=>!s.receipts[b.id])
 }
 function summary(s){
-  if(!s.id || !s.active)return 'SLD 当前无进行中的任务。'
+  if(!s.id || !s.active)return 'SLD 当前无进行中的任务。'+(s.route?hint(s.route):'')
   const all=blocks(s),left=all.filter(b=>!s.receipts[b.id])
-  const p=productFiles(s.root,s.product)
-  const extras=p.notes.map((n,i)=>s.notes.includes(n)?'':(i+1)+' '+path.basename(n)).filter(Boolean)
+  const p=s.mode==='prd'?null:productFiles(s.root,s.product)
+  const extras=(p?.notes||[]).map((n,i)=>s.notes.includes(n)?'':(i+1)+' '+path.basename(n)).filter(Boolean)
   return ['SLD '+s.product+' · '+s.mode+' · '+s.stage+' · '+s.file+' · v'+s.rev,
     describe(s.source),
     '已返回并确认 '+(all.length-left.length)+'/'+all.length+' 段。'+(left.length?'下一篇 '+left[0].file+'，运行 read。':''),
@@ -105,7 +110,8 @@ function summary(s){
     s.pending?'写入结果待核实，先只读检查。':'',
     s.sample?'代表稿已核对。'+(s.stage==='sample'?'等待授权时可正常停下。':''):'',
     '本版证据 '+(Object.keys(s.proofs).join('、')||'尚无'),
-    !p.candidates.length?'未命中同名产品档案，请查别名、实物与候选记录。':'',
+    p&&!p.candidates.length?'未命中同名产品档案，请查别名、实物与候选记录。':'',
+    !p?'PRD · '+s.output+'。按本库 SKILL.md 用 add doc 补读适用规则，禁止套用设计规范。':'',
     extras.length?'可选同产品复盘，按关联性用 add 编号补读 '+extras.join(' / '):''
   ].filter(Boolean).join('\n')
 }
@@ -133,7 +139,8 @@ function read(s,ack){
   s.awaiting={ids,token}
   return result+'\n【尾码】确认本段完整后运行 read '+token+'。余 '+(remain.length-ids.length)+' 段。'
 }
-function ready(s){
+function ready(s,finishing=false){
+  ensure(finishing||!switching(s),'已切换模式。先结束旧任务，再启动目标模式。')
   const left=missing(s)
   ensure(!left.length,'尚缺 '+left.length+' 段，包括 '+left[0]?.file+'。运行 read 补齐。')
   ensure(s.plan,'先用 plan 记录实际依据、约束和验证方法。')
@@ -158,16 +165,43 @@ function remember(s,type,detail,origin){
   if(s.requireReads)ensure(seen?.rev===s.rev&&seen.call,'未取得本版同一文件的 '+type+' 工具回执。请先核对实物，无法取证时标为未验证。')
   s.proofs[type]={rev:s.rev,detail,origin,call:seen?.call}
 }
-function verified(s){
-  ready(s)
+function verified(s,finishing=false){
+  ready(s,finishing)
   ensure(s.rev>0,'尚未记录制作。未接入钩子时运行 change 登记本次修改。')
   ensure(s.modules.includes('review'),'请在最后一次修改后运行 add review 复核。')
-  for(const k of ['structure','render']){
+  for(const k of s.output==='document'?['structure']:['structure','render']){
     ensure(s.proofs[k]?.rev===s.rev,'缺少本版 '+k+' 证据。可补证或如实记录未验证。')
     if(s.requireReads)ensure(s.observed?.[k]?.rev===s.rev&&s.proofs[k].call,'缺少本版 '+k+' 工具回执。')
   }
 }
 function info(args){return args.filter(Boolean).join(' ').trim()}
+
+function switching(s){
+  return s.active&&s.route&&s.route.mode!==domain(s)
+}
+function checkMode(s,mode){
+  ensure(['design','prd'].includes(mode),'请先判断交付物，用 route prd 或 route design 选择。')
+  ensure(!s.active||domain(s)===mode,'请先结束上一模式的任务，禁止混用两库。')
+  ensure(!s.route||s.route.mode===mode,'本轮分流与操作不符。先核对 route，禁止跨库读取。')
+}
+function addPrd(s,[action,file,...sections]){
+  ensure(action==='doc'||action==='review','PRD 仅支持 add doc 相对路径 [章节号...] 或 add review [相对路径]。')
+  if(action==='review'){
+    ensure(s.rev&&!s.pending,'修改结果确认后再验收。')
+    if(!s.modules.includes('review'))s.modules.push('review')
+    if(!file&&!plan(s.root).packs.review.length)file='SKILL.md'
+  }
+  if(file){
+    ensure(safePath(file).endsWith('.md'),'仅可选择当前 PRD 库的 Markdown。')
+    const full=path.join(s.root,file)
+    ensure(fs.existsSync(full)&&fs.lstatSync(full).isFile()&&fs.realpathSync(full).startsWith(fs.realpathSync(s.root)+path.sep),'PRD 文档不存在或路径越界。')
+    ensure(sections.every(x=>/^[1-9]\d*$/.test(x)),'章节编号从 1 开始。')
+    const entry=sections.length?[file,sections.map(Number)]:file
+    if(action==='review')s.reviewFile=file
+    if(!s.docs.some(d=>JSON.stringify(d)===JSON.stringify(entry)))s.docs.push(entry)
+  }else ensure(action==='review','请指定 PRD 库内的相对路径。')
+  return read(s)
+}
 
 export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource){
   const pin=args.find(x=>x.startsWith('--pin='))?.slice(6)
@@ -175,30 +209,49 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
   const [cmd,...params]=args.filter(x=>!/^--(pin|session)=/.test(x)),[a,b,c,...more]=params
   const sid=session || env.SLD_SESSION_ID || env.CODEX_THREAD_ID || 'manual'
   const loc=pathsFor(cwd,sid,env)
-  if((!cmd||cmd==='help'))return 'SLD · configure OWNER/REPO · source · start concept|extend|asset 产品名 fileKey|new|local [复盘关键词] [--pin=版本] · status · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 workflow.md。'
+  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · configure [prd|design] OWNER/REPO · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
   if(cmd==='configure'){
+    if(params.length===2&&['prd','design'].includes(a))return configure(env,b,a)
     ensure(params.length===1,'请指定一个 OWNER/REPO。')
     return configure(env,a)
   }
   if(cmd==='source'){
     const current=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
+    const mode=a||current.route?.mode||(current.active?domain(current):'design')
+    checkMode(current,mode)
     if(current.active)return '继续当前任务，沿用启动时版本。\n'+describe({...current.source,mode:'pinned'})
-    return describe(resolve(env,pin))
+    return describe(resolve(env,pin,mode))
   }
   if(cmd==='status'&&!fs.existsSync(loc.file))return 'SLD 当前无进行中的任务。'
   return transaction(loc,s=>{
+    if(cmd==='route'){
+      if(!a)return hint(s.route||(s.active?{mode:domain(s)}:null))
+      ensure(['prd','design'].includes(a),'请选择 prd 或 design。')
+      ensure(!s.route?.forced||s.route.mode===a,'用户已指定另一模式，请沿用指定模式。')
+      if(s.route?.mode!==a)s.route={mode:a}
+      return switching(s)?'请先结束旧任务，禁止混用两库。':hint(s.route)
+    }
     if(cmd==='status') return summary(s)+'\n'+loc.file
     if(cmd==='start'){
       ensure(!s.active,'有未结束的任务。先用 status 恢复，完成后 finish，用户取消时 cancel。')
-      ensure(['extend','concept','asset'].includes(a)&&b?.trim()&&c?.trim(),'start concept|extend|asset 产品名 fileKey|new|local [复盘关键词]')
-      const source=resolve(env,pin)
+      ensure(['prd','extend','concept','asset'].includes(a)&&b?.trim()&&c?.trim(),'start prd|concept|extend|asset 产品名 fileKey|new|local [参数]')
+      const prd=a==='prd',mode=prd?'prd':'design'
+      checkMode(s,mode)
+      const output=prd?more[0]||'board':undefined
+      if(prd){
+        ensure(/^prd:[a-f0-9]{40}$/.test(pin||''),'先用 source prd 核实 --pin=prd:版本。')
+        ensure(more.length<=1&&(output==='board'||output==='document'&&c==='local'),'需求文档使用 local document，原型使用 board。')
+      }
+      const source=resolve(env,pin,mode)
+      ensure(Boolean(source.prd)===prd,'知识库与工作模式不符。')
       const root=source.root
-      const {notes}=productFiles(root,b)
+      const notes=prd?[]:productFiles(root,b).notes
       const matches=notes.filter(file=>related(file,more))
-      const modules=a==='asset'?['assets']:[a,'ui']
-      if(c!=='local')modules.push('figma')
+      const modules=prd?[output]:a==='asset'?['assets']:[a,'ui']
+      if(!prd&&c!=='local')modules.push('figma')
+      const route=s.route||{mode}
       for(const k of Object.keys(s))delete s[k]
-      Object.assign(s,{id:randomUUID(),active:true,root,source:{...source,mode:'pinned'},product:b,mode:a,file:c,stage:'draft',modules,
+      Object.assign(s,{id:randomUUID(),active:true,root,source:{...source,mode:'pinned'},product:b,mode:a,file:c,stage:'draft',modules,route,output,docs:[],
         notes:matches,receipts:{},rev:0,proofs:{},dirty:false,pending:null,plan:null})
       return summary(s)+'\n'+read(s)
     }
@@ -210,6 +263,7 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
     }
     if(cmd==='read')return read(s,a)
     if(cmd==='add'){
+      if(s.mode==='prd')return addPrd(s,params)
       ensure(a,'add review|assets|component|platform|interaction|复盘编号')
       const notes=productFiles(s.root,s.product).notes
       for(const item of params){
@@ -229,10 +283,12 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       s.file=a
     }else if(cmd==='plan'){
       ensure(!missing(s).length,'还未读完。请运行 read。')
-      ensure(a?.trim()&&b?.trim()&&c?.trim(),'plan "版本与实物来源" "本次范围与约束" "代表状态、极值及验证方法"')
+      ensure(a?.trim()&&b?.trim()&&c?.trim(),s.mode==='prd'?'plan "需求来源" "范围与约束" "验收方法"':
+        'plan "版本与实物来源" "本次范围与约束" "代表状态、极值及验证方法"')
       s.plan=params
     }else if(cmd==='change'){
       ensure(info(params)&&!s.pending,'请说明改动，写入结果不明先用 reconcile。')
+      if(s.mode==='prd')ready(s)
       mark(s,info(params),'manual')
     }else if(cmd==='reconcile'){
       ensure(s.pending&&info(params),'仅用于待核实的写入，需提供核对现状的依据。')
@@ -241,11 +297,13 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       ensure(s.rev&&!s.pending,'请先确认写入后的当前版本。')
       remember(s,a,info(params.slice(1)),'manual')
     }else if(cmd==='sample'){
+      ensure(s.mode!=='prd','PRD 按本库规则使用 finish 验收。')
       verified(s)
       ensure(info(params),'请给出代表态和极值态的结论及证据。')
       s.sample={rev:s.rev,result:info(params)}
       s.stage='sample';s.dirty=false
     }else if(cmd==='expand'){
+      ensure(s.mode!=='prd','PRD 无设计延展阶段。')
       verified(s)
       ensure(s.stage==='sample'&&s.sample?.rev===s.rev,'先验收当前版代表稿。')
       ensure(info(params)&&!(s.mode==='concept'&&a==='inherit'),'记录本次用户授权依据。沿用已确认版本时可用 inherit 并注明依据。')
@@ -253,11 +311,13 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       s.approval=info(params);s.stage='batch'
     }else if(cmd==='finish'){
       ensure(['通过','不通过','未验证','不适用'].includes(a)&&b?.trim(),'finish 通过|不通过|未验证|不适用 "逐项证据或缺口"')
-      if(a==='通过')verified(s)
+      if(a==='通过')verified(s,true)
       if(a==='不适用')ensure(!s.rev,'已有修改，缺证据请写未验证。')
       if(s.pending)ensure(a==='未验证','写入结果仍不确定，只能标记未验证。')
       s.report={rev:s.rev,status:a,detail:info(params.slice(1))}
       s.active=false;s.dirty=false
+      if(s.route?.next&&s.route.mode===domain(s))s.route={mode:s.route.next}
+      else if(s.route?.mode===domain(s))s.route={mode:domain(s)}
       return '本次记录为'+a+'。'+s.report.detail+'。已停止跟踪，工作记录保存在 '+loc.file
     }else throw new Error('未知操作。请运行 help。')
     return summary(s)
@@ -313,6 +373,14 @@ function authorise(s,e,kind){
   const input=e.tool_input||{}, code=input.code||''
   try {
     ready(s)
+    if(s.mode==='prd'){
+      ensure(s.output==='board','需求文档任务不允许画布或生图写入。')
+      if(kind==='assets'&&!/figma/i.test(e.tool_name))return ''
+      if(kind==='new')ensure(s.file==='new'&&!s.created,'只允许创建一次目标文件。')
+      else ensure(!['new','local'].includes(s.file)&&input.fileKey===s.file,'目标文件不符或尚未 bind。')
+      if(/use_figma$/i.test(e.tool_name))ensure(/^\[SLD:prd\]/i.test(input.description||''),'需求板写入请使用 [SLD:prd] 标记。')
+      return ''
+    }
     if(kind==='new')ensure(s.file==='new'&&!s.created,'只允许为尚未绑定的新文件任务创建一次文件。')
     else if(kind!=='assets'||/figma/i.test(e.tool_name)){
       ensure(s.file!=='local'&&s.file!=='new'&&input.fileKey===s.file,'目标文件不符或尚未 bind。')
@@ -362,34 +430,47 @@ export function hook(e,env=process.env,options={}){
   const {hook_event_name:event,session_id:sid,cwd,turn_id:turn,tool_use_id:call}=e
   if(!sid||!cwd)return {}
   const loc=pathsFor(cwd,sid,env)
-  const explicit=/(?:^|\s|\[)(?:[/@$](?:sld:)?sld|selflearningdesign|sld)(?=$|[\s\]\u3000，。:：])|(?:使用|调用|用)\s*sld(?=$|[\s，。:：]|[\u4e00-\u9fff])|<skill_content\b[^>]*\bname=["']sld["']/im.test(e.prompt||'')
+  const explicit=selected(e.prompt||'')
   const blind=/盲评|blind[ -]?review/i.test(e.prompt||'')
-  const guarded=promptGuard(e,env,explicit,options.latestPrompt)
+  const current=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
+  const followup=!explicit&&event==='UserPromptSubmit'&&current.id&&!current.active&&!current.cancelled&&
+    /^(?:继续|再改|刚才|上面|这个配色|这版|调整一下|continue\b)/i.test((e.prompt||'').trim())&&
+    classify(e.prompt,current.route?.mode).inherited
+  const guarded=promptGuard(e,env,explicit||followup,options.latestPrompt)
   if(event==='UserPromptSubmit'&&blind)return {}
   const session=/^[A-Za-z0-9_-]{1,128}$/.test(sid)?'本轮 SLD 命令在任务原目录执行，均附加 --session='+sid+'。':''
-  if(!fs.existsSync(loc.file)||!JSON.parse(utf(loc.file)).active){
+  if(event==='UserPromptSubmit'&&(explicit||current.active||followup)){
+    return transaction(loc,s=>{
+      const last=s.active?domain(s):s.route?.mode
+      // A client may emit a second event when it opens the skill. Keep the original request.
+      if(!options.viaSkill||!s.route){
+        const choice=classify(e.prompt||'',last)
+        if(choice.mode!=='ask'||!s.active)s.route=choice
+        else if(!s.route)s.route={mode:domain(s)}
+      }
+      if(switching(s))return context(event,'SLD 模式切换。先结束 '+domain(s)+' 任务，再按 '+s.route.mode+' 重新核实来源和读取。禁止沿用旧任务的规则或写入。'+session)
+      if(s.active)return context(event,summary(s)+'\n仅适用于当前任务。切换产品先结束旧任务。'+session)
+      return context(event,'请用 sld 技能。'+hint(s.route)+session)
+    })
+  }
+  if(!current.active){
     const direct=event==='PreToolUse'&&explicit
     if((guarded||direct)&&!['inspect','structure','render','other'].includes(kindOf(e))){
-      return deny('本轮已选择 SLD。请先按 workflow.md 执行 start，并完成必读章节和 plan。只读查询请标 [SLD:read]。'+session)
+      return deny('本轮已选择 SLD。请先执行 route 核对模式、start、必读章节和 plan。只读查询请标 [SLD:read]。'+session)
     }
-    if(event!=='UserPromptSubmit'||!explicit)return {}
-    if(options.viaSkill)return context(event,'已加载 SLD。盲评先独立判断，其他任务按技能说明核对资料。'+session)
-    if(options.deferSource)return context(event,'请使用 sld 技能，先执行 source 核对知识库，按返回的完整 --pin 启动任务。'+session)
-    let src
-    try{src=resolveSource(env)}
-    catch(error){return context(event,'SLD · '+error.message+' 连接前只可处理配置问题，停止设计流程。'+session)}
-    return context(event,'请用 sld 技能按任务分流。读取以下资料根的 AGENTS.md，制作时 start 传入本轮 --pin 参数。'+session+'\n'+describe(src))
+    return {}
   }
   const kind=kindOf(e)
   return transaction(loc,s=>{
     if(!s.active)return {}
-    if(event==='SessionStart'||event==='UserPromptSubmit'){
-      if(event==='UserPromptSubmit'&&/严格盲评|独立盲评/.test(e.prompt||''))return {}
-      return context(event,summary(s)+'\n仅适用于当前 SLD 设计任务。若已切换产品先结束旧任务。'+session)
+    if(event==='SessionStart'){
+      if(switching(s))return context(event,'SLD 正在切换模式。先结束旧任务，再核实新来源。'+session)
+      return context(event,summary(s)+'\n仅适用于当前 SLD 任务。若已切换产品先结束旧任务。'+session)
     }
     if(event==='Stop'){
       if(!s.dirty||!s.rev||e.stop_hook_active||s.stoppedAt===s.rev)return {}
       s.stoppedAt=s.rev
+      if(s.mode==='prd')return {decision:'block',reason:'SLD 需求任务尚未验收。按 PRD 库要求 add review，核对实际产物后 finish，证据不足请标未验证。'}
       return {decision:'block',reason:'SLD 记录到第 '+s.rev+' 版写入尚未验收。先检查实际结果，用 add review 及最新结构、截图完成 sample 或 finish。工具受限时如实列未验证项，等待确认或已取消时可以停下。'}
     }
     if(kind==='other')return {}

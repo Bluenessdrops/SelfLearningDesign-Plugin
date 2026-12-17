@@ -2,7 +2,43 @@
 
 **简体中文** · [English](README.en.md) · [GPL-3.0-only](LICENSE)
 
-把同一套设计规范用在 Codex、Antigravity、DeepSeek Harness、Claude Code、Cursor 和 Gemini CLI。另外提供 [8 个客户端的独立 Skill](#其他客户端的-skill-安装)。SLD 按任务选读资料，记录制作前的约束，修改后核对结构和画面。新用户默认读取 [SelfLearningDesign 公开库](https://github.com/Bluenessdrops/SelfLearningDesign)，无需 GitHub 账号。
+用一个 SLD 入口做需求原型或正式 UI。支持 Codex、Antigravity、DeepSeek Harness、Claude Code、Cursor 和 Gemini CLI，另有 [8 种独立 Skill 安装方式](#其他客户端的-skill-安装)。默认使用[公开 PRD 库](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public)和[公开设计库](https://github.com/Bluenessdrops/SelfLearningDesign)，无需 GitHub 账号。
+
+## SLD 如何运转
+
+```text
+用户选择 SLD，说明要交付什么
+  │
+  ├── 指定 prd 或 design ────────────────────────┐
+  └── 自动判断                                   │
+        ├── 看最终产物，区分输入材料和交付目标    │
+        ├── 继续修改时，沿用当前对象              │
+        └── 仍不明确，先问要原型还是正式 UI ─────┤
+                                                 ▼
+                                      本阶段只选一种模式
+                          ┌──────────────────────┴───────────────┐
+                          ▼                                      ▼
+                     prd 需求原型                           design 正式 UI
+                     PRD 库 SKILL.md                        设计库 AGENTS.md
+                          │                                      │
+                     需求、原型、埋点                        定调、延展、素材
+                          │                                      │
+                     业务与状态验收                          视觉与体验验收
+                          └──────────────────────┬───────────────┘
+                                                 ▼
+                                 结束任务，切换时重新选库、锁定版本
+```
+
+程序在连接仓库前给出建议，当前 AI 根据交付物核对。只有在目标仍不明确时才追问。评审只读。制作时钩子对已识别的操作检查阅读进度、计划和证据。没有钩子时由 AI 按技能说明执行。
+
+| 你可以这样说 | 使用的流程 |
+| --- | --- |
+| 请用 SLD 优化这张需求板的配色，保留所有状态 | `prd`，用需求板的表达规则 |
+| 请用 SLD 根据原型出正式 UI | `design`，原型只作为业务输入 |
+| 请用 SLD 根据设计稿反推需求文档 | `prd`，不套用 UI 的留白和精简标准 |
+| 请用 SLD 先画需求原型，再做正式 UI | 先结束 `prd`，再启动独立的 `design` 任务 |
+
+也可在客户端的 SLD 命令后加 `prd` 或 `design`。例如 Codex 用 `$sld:sld prd 补全支付失败逻辑`，Claude Code 用 `/sld:sld design 设计设置页`，Gemini CLI 用 `/sld prd 画需求板`。
 
 ## 复制到当前客户端
 
@@ -13,7 +49,7 @@
 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 
 识别当前客户端，只按 README 安装对应版本，保留已有配置。
-检查技能和适用的 Hooks。仅用临时 SLD_HOME 测试公开库，不读个人资料，不画图。请说明是否有自动拦截。
+检查技能和适用的 Hooks。仅用临时 SLD_HOME 分别测试 PRD 和设计公开库，不读个人资料，不画图。请说明是否有自动拦截。
 ```
 
 无需提供密码或令牌。遇到授权或信任提示时，请亲自确认。若客户端无法运行命令，请按[手动安装步骤](#按客户端安装)操作。
@@ -181,7 +217,7 @@ gemini extensions install https://github.com/Bluenessdrops/SelfLearningDesign-Pl
 
 ### 其他客户端的 Skill 安装
 
-此表提供独立技能和本地脚本。**没有自动拦截**，需要客户端能运行 Node.js 与 Git，并按照 [制作流程](plugins/sld/skills/sld/workflow.md) 手动检查。以下示例安装 GitHub Copilot 版。其他客户端只替换第二行末尾的 `copilot`，只装目标客户端。
+此表提供独立技能和本地脚本。**没有自动拦截**，需要客户端能运行 Node.js 与 Git，并按照[需求流程](plugins/sld/skills/sld/prd.md)或[设计流程](plugins/sld/skills/sld/workflow.md) 手动检查。以下示例安装 GitHub Copilot 版。其他客户端只替换第二行末尾的 `copilot`，只装目标客户端。
 
 ```sh
 git clone --depth 1 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin.git
@@ -209,9 +245,13 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 请用 SLD 只做连接检查。告诉我实际资料来源和提交版本。检查是否收到本次 SLD 的会话参数。不要展示文档原文，不要生成图片或修改设计。
 ```
 
-首次使用应显示公开库名与提交号。已配置自选仓库的用户会看到实际选中的来源。能读取资料只说明连接正常。自动检查还需钩子已加载、具备执行权限并匹配工具名。没有钩子时按[制作流程](plugins/sld/skills/sld/workflow.md)手动记录。
+首次使用应显示公开库名与提交号。已配置自选仓库的用户会看到实际选中的来源。能读取资料只说明连接正常。自动检查还需钩子已加载、具备执行权限并匹配工具名。没有钩子时按[需求流程](plugins/sld/skills/sld/prd.md)或[设计流程](plugins/sld/skills/sld/workflow.md)手动记录。
 
 ## 知识库选择
+
+**需求与原型** 默认匿名读取 [PRD-VisualizedSkills-Public](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) 的 `SKILL.md`。如果指定自己的 PRD 库，只读该库。访问失败会停止。PRD 任务用 `prd:` 标记版本，不能混用设计版本。
+
+**正式 UI** 沿用下表的设计库选择规则。
 
 | 新任务开始时 | 本次使用的资料 |
 | --- | --- |
@@ -223,6 +263,16 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 公开库有独立的资料快照和选读清单。使用公开库时，只能依据公开资料判断项目情况。若须严格限定本机配置库，可在个人 `profile.json` 中设置 `"publicFallback": false`。
 
 ## 连接自己的仓库（可选）
+
+在客户端选择 SLD，将下面一行中的 `OWNER/REPO` 换成自己的需求库。仓库默认分支根目录需要非空的 `SKILL.md`，用相对链接组织专业指南。
+
+```text
+请用 SLD 配置我的 PRD 库 OWNER/REPO，只检查需求库连接，保留设计设置。
+```
+
+也可在技能目录运行 `node scripts/sld.mjs configure prd OWNER/REPO`。配置保存在本地 `prd.json`，已有设置不会被覆盖。只改 PRD 规则时，更新你实际使用的仓库即可。私有库和公开库独立维护，互不自动同步。
+
+**连接自己的设计库**
 
 1. 准备一个自己有权访问的 GitHub 仓库。默认分支的根目录至少包含一份非空的 `AGENTS.md`，写清设计原则与资料入口。只连接你信任的资料源。
 2. 确认本机 Git 能通过 HTTPS 读取该仓库。私有仓库使用自己的 Git 凭据管理器。不要把令牌写进聊天、仓库名或插件文件。
@@ -237,7 +287,9 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 
 ## 可选的阅读清单
 
-在知识库根目录放置 `sld-plan.json`，按任务指定附加文档。下例读取通用文档，续做时补读指定章节，复核时再读验收要求。请换成仓库中的实际路径。
+PRD 库按 `SKILL.md` 指引选读，可在库根目录的 `sld-plan.json` 里用 `base`、`packs.board`、`packs.document`、`packs.review` 声明额外必读项。入口新加的 Markdown 方法通过 `add doc` 选读，不要求重新发布插件。钩子只能核实已登记的文档与清单。
+
+在设计库根目录放置 `sld-plan.json`，按任务指定附加文档。下例读取通用文档，续做时补读指定章节，复核时再读验收要求。请换成仓库中的实际路径。
 
 ```json
 {
@@ -263,7 +315,7 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 
 在本仓库根目录运行 `node --test`。自动测试使用临时目录和模拟事件。修改共享代码后执行 `node adapters/build.mjs` 同步 Claude 和 Gemini 文件，再用 `node adapters/build.mjs --check` 检查一致性。
 
-0.6.0 已用 Claude Code 2.1.351 和 Gemini CLI 0.74.0 在独立配置下验证本地安装与技能发现。Cursor 验证了安装包和模拟钩子。独立 Skill 验证了安装路径和脚本入口。未逐端登录或实测真实生图，使用时按上文检查。
+0.7.0 增加了交付物分流、模式切换、PRD 文档与需求板验收测试。自动检查使用模拟工具回执，实际画布与生图仍需在目标客户端验证。
 
 ## 开源许可
 

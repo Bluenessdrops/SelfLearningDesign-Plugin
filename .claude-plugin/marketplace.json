@@ -4,13 +4,13 @@
     "name": "Bluenessdrops"
   },
   "metadata": {
-    "description": "SelfLearningDesign skills and design checks"
+    "description": "SelfLearningDesign · PRD and design workflows"
   },
   "plugins": [
     {
       "name": "sld",
       "source": "./plugins/sld-claude",
-      "description": "SelfLearningDesign · Read design guidelines on demand and check Figma and image tool calls."
+      "description": "SelfLearningDesign · Route requirements and prototypes separately from UI design."
     }
   ]
 }
