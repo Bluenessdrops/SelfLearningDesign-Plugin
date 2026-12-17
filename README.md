@@ -4,7 +4,20 @@
 
 ## 复制到当前客户端
 
-将下面整段粘贴到有终端权限的本地 AI 客户端。**只安装当前客户端**，无需提供密码或令牌。若客户端没有执行权限，直接使用下面对应的终端命令。
+点击代码块右上角的复制按钮，把下面这段话粘贴到 **Codex、Google Antigravity 或 DeepSeek Harness** 的对话框里发送即可。
+
+```text
+帮我安装这个插件：
+https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
+
+自动识别当前客户端，按照 README 完成对应版本的安装，
+检查技能和 Hooks 是否正常加载，并验证知识库连接。
+```
+
+无需提供密码或令牌。遇到授权或信任提示时，请亲自确认。若客户端无法运行命令，请按[手动安装步骤](#按客户端安装)操作。
+
+<details>
+<summary>展开查看详细安装提示词（适合升级或保留已有配置）</summary>
 
 ```text
 请为当前客户端安装或更新 SelfLearningDesign（SLD），仓库是 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin 。先核实当前客户端、Git 和 Node.js 18+，阅读仓库 main 分支 README 的对应安装步骤，只处理本客户端，保留已有知识库配置和其他插件。
@@ -13,6 +26,8 @@
 • DeepSeek Harness 优先通过内置插件管理器安装这个 GitHub 仓库的原生插件。若只能使用桌面端外部命令，请给出我退出应用后可直接粘贴的一条命令，不要替我退出。不要自动退回仅技能版。
 安装后检查版本、技能 sld 和钩子状态。遇到信任或授权界面请让我亲自确认。仅用临时 SLD_HOME 做公开库连接测试，不读个人资料，不画图。告诉我如何在新会话调用，以及还有哪些步骤未验证。
 ```
+
+</details>
 
 首次使用需要 Git、Node.js 18+ 和 GitHub HTTPS 访问能力。设计软件和生图工具由客户端提供，SLD 不安装也不授权这些工具。同一系统账号默认共用 SLD 资料配置，使用新客户端前请确认它可以处理这些资料。需要分开时，先给客户端设置独立的 `SLD_HOME` 绝对路径。
 
