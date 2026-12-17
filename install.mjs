@@ -17,14 +17,15 @@ const fail=message=>{throw new Error(message)}
 function contents(client){
   const result=new Map()
   const add=(name,file)=>result.set(name,fs.readFileSync(file))
+  add('LICENSE',path.join(source,'LICENSE'))
   for(const f of docs)add((client==='agy'?'skills/sld/':'')+f,path.join(source,'skills','sld',f))
   if(client==='agy'){
     add('hooks.json',path.join(base,'adapters','antigravity','hooks.json'))
     add('hooks/antigravity.mjs',path.join(source,'hooks','antigravity.mjs'))
-    const {name,version,author,repository}=plugin
+    const {name,version,author,repository,license}=plugin
     result.set('plugin.json',Buffer.from(JSON.stringify({
       $schema:'https://antigravity.google/schemas/v1/plugin.json',
-      name,version,author,repository,displayName:'SLD · SelfLearningDesign',
+      name,version,author,repository,license,displayName:'SLD · SelfLearningDesign',
       description:'按任务读取设计规范并核对制作和验收证据。'
     },null,2)+'\n'))
   }

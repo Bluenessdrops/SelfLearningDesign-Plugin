@@ -1,10 +1,13 @@
 {
   "name": "dsh-selflearning-design",
-  "version": "0.5.0",
+  "version": "0.5.1",
+  "license": "GPL-3.0-only",
   "description": "SelfLearningDesign · SLD skill and design review hooks for DeepSeek Harness",
   "type": "module",
   "main": "./adapters/deepseek.mjs",
   "files": [
+    "LICENSE",
+    "README.en.md",
     "cordis.patch.yml",
     "adapters/deepseek.mjs",
     "plugins/sld/skills/sld"

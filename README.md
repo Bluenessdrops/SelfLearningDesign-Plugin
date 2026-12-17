@@ -1,5 +1,7 @@
 # SelfLearningDesign · SLD
 
+**简体中文** · [English](README.en.md) · [GPL-3.0-only](LICENSE)
+
 把同一套设计规范用在 Codex、Google Antigravity（AGY）和 DeepSeek Harness（DSH）。SLD 按任务选读资料，记录制作前的约束，修改后核对结构和画面。新用户默认读取 [SelfLearningDesign 公开库](https://github.com/Bluenessdrops/SelfLearningDesign)，无需 GitHub 账号。
 
 ## 复制到当前客户端
@@ -36,6 +38,26 @@ https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 | Codex | GitHub 插件市场 | 选择 `sld:sld`，或输入 `$sld:sld` |
 | Google Antigravity | 原生插件目录 | 在有工作目录的会话里选择 `/sld` |
 | DeepSeek Harness | 原生插件包 | 输入 `请用 SLD 评审这张图`，或从技能列表选 `sld` |
+
+## 更新已安装的插件
+
+把下面这段话发给原来安装 SLD 的客户端。
+
+```text
+请检查当前客户端安装的 SLD 版本，按下面仓库的 README 更新到 main 分支最新版。
+https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
+
+只更新当前客户端，保留我的知识库配置和其他插件。更新后核对实际加载的版本、技能和 Hooks。
+如果需要我退出应用、重启或确认信任，请告诉我具体操作，不要代替我确认。
+```
+
+| 客户端 | 手动更新 |
+| --- | --- |
+| [Codex](#codex) | 刷新市场，再执行插件安装命令。新开会话，检查待确认的钩子。 |
+| [AGY](#google-antigravityagy) | 在新的空目录里按下方步骤克隆最新版并重跑安装器。重新打开工作区。 |
+| [DeepSeek Harness](#deepseek-harnessdsh) | 在插件管理器中对 SLD 选择更新，重启应用。通过命令行安装的用户可按下方说明更新。 |
+
+可对照 [Codex 和 AGY 的版本号](plugins/sld/plugin.json) 或 [DeepSeek 包版本号](package.json)。仅更新知识库文档时，开启新任务即可，无需更新插件。
 
 ## 按客户端安装
 
@@ -97,6 +119,12 @@ Windows 默认安装位置下，若终端找不到 `dsh`，可直接在 PowerShe
 
 </details>
 
+通过命令行安装的 DeepSeek 插件可以在关闭对应客户端后更新。将 `desktop` 换成当初使用的配置名。如果使用的是本地目录链接，在原目录运行 `git pull --ff-only` 后重启。
+
+```sh
+dsh plugin --profile desktop update dsh-selflearning-design
+```
+
 ## 检查是否装好
 
 开一个新会话，选择上表的技能，粘贴这句。
@@ -126,7 +154,7 @@ Windows 默认安装位置下，若终端找不到 `dsh`，可直接在 PowerShe
 
 ```text
 请用 SLD 帮我配置知识库 OWNER/REPO，核实版本后告诉我是否连通。
-请用 SLD 用已确认的设计规范评审这张设置页，先列出判断依据。
+请用 SLD 按已确认的设计规范评审这张设置页，先列出判断依据。
 ```
 
 也可进入插件的 `skills/sld` 目录运行 `node scripts/sld.mjs configure OWNER/REPO`。配置已存在时，命令会停止，避免覆盖自定义清单。
@@ -157,3 +185,11 @@ Windows 默认安装位置下，若终端找不到 `dsh`，可直接在 PowerShe
 ## 测试
 
 在本仓库根目录运行 `node --test tests/plugin.test.mjs tests/clients.test.mjs`。测试使用临时目录，不需要 GitHub 账号或真实知识库。
+
+## 开源许可
+
+本仓库的插件代码、安装脚本、技能和文档采用 [GNU 通用公共许可证第 3 版（仅此版本）](LICENSE)，标识为 `GPL-3.0-only`。
+
+- 可以运行插件、私下修改或在组织内部使用，无需因此向公众发布源码。
+- 向他人分发受 GPL 覆盖的修改版时，须按 GPLv3 授权，保留相关声明，标明修改及日期，并附上许可证。分发目标代码时，还须按第 6 条向接收者提供相应源码或合规的获取方式。
+- 使用插件生成的独立设计稿不会仅因使用 SLD 而自动适用 GPL。所连接的知识库和第三方素材各自适用其许可。
