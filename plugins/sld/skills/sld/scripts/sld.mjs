@@ -169,7 +169,7 @@ function verified(s){
 }
 function info(args){return args.filter(Boolean).join(' ').trim()}
 
-export function cli(args,env=process.env,cwd=process.cwd()){
+export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource){
   const pin=args.find(x=>x.startsWith('--pin='))?.slice(6)
   const session=args.find(x=>x.startsWith('--session='))?.slice(10)
   const [cmd,...params]=args.filter(x=>!/^--(pin|session)=/.test(x)),[a,b,c,...more]=params
@@ -183,7 +183,7 @@ export function cli(args,env=process.env,cwd=process.cwd()){
   if(cmd==='source'){
     const current=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
     if(current.active)return '继续当前任务，沿用启动时版本。\n'+describe({...current.source,mode:'pinned'})
-    return describe(resolveSource(env,pin))
+    return describe(resolve(env,pin))
   }
   if(cmd==='status'&&!fs.existsSync(loc.file))return 'SLD 当前无进行中的任务。'
   return transaction(loc,s=>{
@@ -191,7 +191,7 @@ export function cli(args,env=process.env,cwd=process.cwd()){
     if(cmd==='start'){
       ensure(!s.active,'有未结束的任务。先用 status 恢复，完成后 finish，用户取消时 cancel。')
       ensure(['extend','concept','asset'].includes(a)&&b?.trim()&&c?.trim(),'start concept|extend|asset 产品名 fileKey|new|local [复盘关键词]')
-      const source=resolveSource(env,pin)
+      const source=resolve(env,pin)
       const root=source.root
       const {notes}=productFiles(root,b)
       const matches=notes.filter(file=>related(file,more))
@@ -266,10 +266,33 @@ export function cli(args,env=process.env,cwd=process.cwd()){
 
 const deny = message=>({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'deny',permissionDecisionReason:'SLD · '+message}})
 const context = (hookEventName,additionalContext)=>({hookSpecificOutput:{hookEventName,additionalContext}})
+function object(value){
+  if(typeof value==='string'){
+    try{value=JSON.parse(value)}catch{return {}}
+  }
+  return value&&typeof value==='object'&&!Array.isArray(value)?value:{}
+}
+// Normalize direct and delegated MCP calls, without persisting the tool payload.
+export function designCall(name,input){
+  let args=object(input)
+  if(/^(call_mcp_tool|mcp_call|mcp__call_tool|mcp)$/i.test(name)){
+    const server=args.ServerName??args.serverName??args.server_name??args.server??''
+    const method=args.ToolName??args.toolName??args.tool_name??args.tool??args.name??''
+    name='mcp_'+server+'_'+method
+    args=object(args.Arguments??args.arguments??args.args??args.input)
+  }
+  if(typeof name!=='string')return null
+  if(/(^|[_.:/-])(generate_image|image_generation|imagegen|image_gen|create_image)$/i.test(name)&&!/figma/i.test(name))name='image_gen'
+  if(/^(figjam_)?generate_diagram$/i.test(name))name='figma_generate_diagram'
+  if(!/figma|figjam|image_gen|imagegen/i.test(name))return null
+  if(args.file_key&&!args.fileKey)args={...args,fileKey:args.file_key}
+  return {tool_name:name,tool_input:args}
+}
 function kindOf(e){
   const name=(e.tool_name||'').toLowerCase()
   const input=e.tool_input||{}
-  if(!/figma|image_gen|imagegen/.test(name))return 'other'
+  if(!/figma|figjam|image_gen|imagegen/.test(name))return 'other'
+  if(/generate_diagram$/.test(name))return input.fileKey?'write':'new'
   if(/get_screenshot$/.test(name))return 'render'
   if(/get_(metadata|design_context|variable_defs|figjam)$/.test(name))return 'structure'
   if(/create_new_file$/.test(name))return 'new'
@@ -277,7 +300,7 @@ function kindOf(e){
   if(/use_figma$/.test(name)){
     const code=input.code||''
     if(/^\[SLD:read\]/i.test(input.description||'')){
-      const likelyWrite=/\.(?:create\w*|set[A-Z]\w*|appendChild|insertChild|resize\w*|remove\w*|clone|swapComponent|combineAsVariants|detachInstance|import\w*|group|ungroup)\s*\(|\.\w+\s*(?:[+*/-]?=(?!=|>)|\+\+|--)/
+      const likelyWrite=/\b(?:Object\s*\.\s*(?:assign|definePropert\w*)|Reflect\s*\.\s*(?:set|deleteProperty))\s*\(|\.(?:create\w*|set[A-Z]\w*|appendChild|insertChild|resize\w*|rescale|setPluginData|remove\w*|clone|swapComponent|combineAsVariants|detachInstance|import\w*|group|ungroup)\s*\(|\.\w+\s*(?:[+*/-]?=(?!=|>)|\+\+|--)/
       return likelyWrite.test(code)?'ambiguous':'inspect'
     }
     return 'write'
@@ -330,20 +353,22 @@ function promptGuard(e,env,explicit){
   return e.hook_event_name==='PreToolUse'&&fs.existsSync(file)&&utf(file)===hash(e.turn_id)
 }
 
-export function hook(e,env=process.env){
+export function hook(e,env=process.env,options={}){
   const {hook_event_name:event,session_id:sid,cwd,turn_id:turn,tool_use_id:call}=e
   if(!sid||!cwd)return {}
   const loc=pathsFor(cwd,sid,env)
-  const explicit=/(?:^|\s|\[)(?:[/@$](?:sld:)?sld|selflearningdesign)(?=$|[\s\]\u3000，。:：])/i.test(e.prompt||'')
+  const explicit=/(?:^|\s|\[)(?:[/@$](?:sld:)?sld|selflearningdesign|sld)(?=$|[\s\]\u3000，。:：])|(?:使用|调用|用)\s*sld(?=$|[\s，。:：]|[\u4e00-\u9fff])|<skill_content\b[^>]*\bname=["']sld["']/im.test(e.prompt||'')
   const blind=/盲评|blind[ -]?review/i.test(e.prompt||'')
-  if(event==='UserPromptSubmit'&&blind)return {}
   const guarded=promptGuard(e,env,explicit)
+  if(event==='UserPromptSubmit'&&blind)return {}
   const session=/^[A-Za-z0-9_-]{1,128}$/.test(sid)?'本轮 SLD 命令在任务原目录执行，均附加 --session='+sid+'。':''
   if(!fs.existsSync(loc.file)||!JSON.parse(utf(loc.file)).active){
-    if(guarded&&!['inspect','structure','render','other'].includes(kindOf(e))){
+    const direct=event==='PreToolUse'&&explicit
+    if((guarded||direct)&&!['inspect','structure','render','other'].includes(kindOf(e))){
       return deny('本轮已选择 SLD。请先按 workflow.md 执行 start，并完成必读章节和 plan。只读查询请标 [SLD:read]。'+session)
     }
     if(event!=='UserPromptSubmit'||!explicit)return {}
+    if(options.deferSource)return context(event,'请使用 sld 技能，先执行 source 核对知识库，按返回的完整 --pin 启动任务。'+session)
     let src
     try{src=resolveSource(env)}
     catch(error){return context(event,'SLD · '+error.message+' 连接前只可处理配置问题，停止设计流程。'+session)}

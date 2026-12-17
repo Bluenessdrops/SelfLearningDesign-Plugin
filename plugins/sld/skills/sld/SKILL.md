@@ -5,7 +5,7 @@ description: 用 SelfLearningDesign 公开库或用户自选库处理 UI 定调�
 
 # SelfLearningDesign
 
-以本技能目录下的 `scripts/sld.mjs` 为入口。在任务原目录运行 `node "<本技能绝对路径>/scripts/sld.mjs" 命令`。钩子提供 `--session` 时每次带上。配置和排错时不要打印访问令牌、Git 凭据或文档全文。
+以本技能目录下的 `scripts/sld.mjs` 为入口。在任务原目录运行 `node "<本技能绝对路径>/scripts/sld.mjs" 命令`。每次带上钩子给出的完整 `--session`，AGY 和 DeepSeek Harness 也一样。若没有会话参数，先确认钩子可用性，手动流程说明缺失的自动检查。配置和排错时不要打印访问令牌、Git 凭据或文档全文。
 
 ## 连接与读取
 

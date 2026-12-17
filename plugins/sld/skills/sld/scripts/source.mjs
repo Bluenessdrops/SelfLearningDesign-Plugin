@@ -69,6 +69,7 @@ function git(cwd,args,input,anonymous=false){
   const env={...process.env,LC_ALL:'C',GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'never',GIT_OPTIONAL_LOCKS:'0'}
   for(const k of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_OBJECT_DIRECTORY','GIT_ALTERNATE_OBJECT_DIRECTORIES','GIT_COMMON_DIR','GIT_ASKPASS','SSH_ASKPASS'])delete env[k]
   const auth=anonymous?['-c','credential.helper=','-c','http.extraHeader=']:[]
+  if(process.platform==='win32')auth.push('-c','core.longpaths=true')
   const r=spawnSync('git',['-c','core.hooksPath='+path.join(cwd,'disabled-hooks'),'-c','protocol.allow=never','-c','protocol.https.allow=always','-c','credential.interactive=false',...auth,...args],{cwd,env,windowsHide:true,input,timeout:18000,maxBuffer:128*1024*1024})
   if(r.error||r.status!==0){
     // Avoid reproducing stderr: Git and local helpers can print private URLs.
@@ -119,8 +120,9 @@ function snapshot(dir,id){
   return {id,root}
 }
 function fetchDocs(dir,url,id,p){
-  const db=path.join(dir,'objects.git')
-  if(!fs.existsSync(path.join(db,'HEAD')))git(dir,['init','--bare',db])
+  // Keep GIT_DIR relative to the cache cwd even with long Windows workspace names.
+  const db='objects.git'
+  if(!fs.existsSync(path.join(dir,db,'HEAD')))git(dir,['init','--bare',db])
   const cmd=(args,input)=>git(dir,['--git-dir='+db,...args],input,isPublic(p))
   cmd(['fetch','--no-tags','--no-write-fetch-head','--depth=1','--no-recurse-submodules',url,id])
   const listing=cmd(['ls-tree','-rz','-l',id]).toString('utf8')

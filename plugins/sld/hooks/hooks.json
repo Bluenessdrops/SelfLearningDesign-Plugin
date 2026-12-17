@@ -28,7 +28,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "(?i)(figma|image_gen|imagegen)",
+        "matcher": "([Ff][Ii][Gg][Mm][Aa]|[Ff]ig[Jj]am|image_gen|imagegen)",
         "hooks": [
           {
             "type": "command",
@@ -41,7 +41,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "(?i)(figma|image_gen|imagegen)",
+        "matcher": "([Ff][Ii][Gg][Mm][Aa]|[Ff]ig[Jj]am|image_gen|imagegen)",
         "hooks": [
           {
             "type": "command",

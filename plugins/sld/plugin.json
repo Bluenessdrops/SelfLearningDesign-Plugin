@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sld",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "SelfLearningDesign for Codex · 默认使用公开设计知识库，也可连接自己的 GitHub 仓库。",
   "author": {
     "name": "Bluenessdrops"
