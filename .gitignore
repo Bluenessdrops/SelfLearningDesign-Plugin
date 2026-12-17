@@ -1,0 +1,24 @@
+# Never distribute local profiles, session data or document snapshots.
+.env*
+*.zip
+*.log
+*.key
+*.pem
+*.pfx
+profile.json
+sld-plan.json
+.plan.json
+state.json
+credentials*
+SLD-User/
+SLD-Cache/
+references/
+objects.git/
+sources/
+sessions/
+turns/
+node_modules/
+work/
+outputs/
+.DS_Store
+Thumbs.db

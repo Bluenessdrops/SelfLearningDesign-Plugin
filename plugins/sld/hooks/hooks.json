@@ -1,0 +1,68 @@
+{
+  "description": "在请求 SLD 时核实知识库版本，跟踪设计任务与验收。",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(resume|compact)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/sld.mjs\"",
+            "timeout": 8,
+            "statusMessage": "恢复 SLD 任务"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/sld.mjs\"",
+            "timeout": 65,
+            "statusMessage": "核对 SLD 资料版本"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "(?i)(figma|image_gen|imagegen)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/sld.mjs\"",
+            "timeout": 8,
+            "statusMessage": "核对 SLD 写入条件"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "(?i)(figma|image_gen|imagegen)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/sld.mjs\"",
+            "timeout": 8,
+            "statusMessage": "更新 SLD 证据"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/sld.mjs\"",
+            "timeout": 8,
+            "statusMessage": "核对 SLD 交付状态"
+          }
+        ]
+      }
+    ]
+  }
+}
