@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [GPL-3.0-only](LICENSE)
 
-用一个 SLD 入口做需求原型或正式 UI。支持 Codex、Antigravity、DeepSeek Harness、Claude Code、Cursor 和 Gemini CLI，另有 [8 种独立 Skill 安装方式](#其他客户端的-skill-安装)。默认使用[公开 PRD 库](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public)和[公开设计库](https://github.com/Bluenessdrops/SelfLearningDesign)，无需 GitHub 账号。
+用一个 SLD 入口做需求原型或正式 UI。支持 Codex、Antigravity、DeepSeek Harness、Claude Code、Cursor、Gemini CLI 和[豆包](#豆包)，另有 [8 种独立 Skill 安装方式](#其他客户端的-skill-安装)。默认使用[公开 PRD 库](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public)和[公开设计库](https://github.com/Bluenessdrops/SelfLearningDesign)，无需 GitHub 账号。
 
 ## SLD 如何运转
 
@@ -49,6 +49,7 @@
 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 
 识别当前客户端，只按 README 安装对应版本，保留已有配置。
+如果是豆包，只在本地生成个人插件工程，核对两个公开库的版本。登录和上传由我完成。
 检查技能和适用的 Hooks。仅用临时 SLD_HOME 分别测试 PRD 和设计公开库，不读个人资料，不画图。请说明是否有自动拦截。
 ```
 
@@ -63,13 +64,14 @@ https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 • Google Antigravity 用干净的仓库副本执行 node install.mjs agy。
 • DeepSeek Harness 优先通过内置插件管理器安装这个 GitHub 仓库的原生插件。若只能使用桌面端外部命令，请给出我退出应用后可直接粘贴的一条命令，不要替我退出。不要自动退回仅技能版。
 • Claude Code 使用仓库的 Claude 插件市场，Cursor 执行 node install.mjs cursor，Gemini CLI 使用扩展安装命令。
+• 豆包使用 Node.js 22.13+，在插件仓库执行 node install.mjs doubao，使用 dbx config list 检查生成的个人工程。不要上传仓库根目录。
 • 对于独立 Skill，按表格选择一个安装参数，并明确告知没有自动工具拦截。
 安装后检查版本、技能 sld 和钩子状态。遇到信任或授权界面请让我亲自确认。仅用临时 SLD_HOME 做公开库连接测试，不读个人资料，不画图。告诉我如何在新会话调用，以及还有哪些步骤未验证。
 ```
 
 </details>
 
-本地流程需要 Git、Node.js 18+ 和 GitHub HTTPS 访问能力，同时满足客户端自身要求。设计和生图工具由客户端提供。Codex、AGY 与 DSH 沿用原有共享配置。此次新增的客户端默认各用独立配置，先连接公开库。显式设置 `SLD_HOME` 时以该目录为准。
+除豆包外，本地流程需要 Git、Node.js 18+ 和 GitHub HTTPS 访问能力，同时满足客户端自身要求。设计和生图工具由客户端提供。Codex、AGY 与 DSH 沿用原有共享配置。Claude、Cursor、Gemini CLI 与独立 Skill默认各用独立配置，先连接公开库。显式设置 `SLD_HOME` 时以该目录为准。
 
 | 客户端 | 安装方式 | 新会话试用 |
 | --- | --- | --- |
@@ -79,6 +81,7 @@ https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 | [Claude Code](#claude-code) | 原生插件市场 | `/sld:sld 评审这张图` |
 | [Cursor](#cursor) | 本地插件 | `请用 SLD 评审这张图` |
 | [Gemini CLI](#gemini-cli) | 原生扩展 | `/sld 评审这张图` |
+| [豆包](#豆包) | 个人插件工程，使用官方 dbx 保存到个人账号 | `请用 SLD 检查这个需求原型` |
 | [Copilot、OpenCode、Cline、Kiro、Qwen Code、OpenClaw、Devin、旧版 Windsurf](#其他客户端的-skill-安装) | 仅 Skill | 选 `sld` 后发送同一请求，手动核对流程 |
 
 ## 更新已安装的插件
@@ -100,9 +103,10 @@ https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 | [DeepSeek Harness](#deepseek-harnessdsh) | 在插件管理器中对 SLD 选择更新，重启应用。通过命令行安装的用户可按下方说明更新。 |
 | [Claude Code](#claude-code) | 更新市场和插件后重新加载。 |
 | [Gemini CLI](#gemini-cli) | 执行 `gemini extensions update sld` 后重启。 |
+| [豆包](#豆包) | 重新生成同一个人工程，核对绑定后再运行 `dbx upload`。 |
 | [Cursor](#cursor) 和[独立 Skill](#其他客户端的-skill-安装) | 在新的最新仓库副本中重跑相同的安装命令。 |
 
-可对照 [Codex 和 AGY 的版本号](plugins/sld/plugin.json) 或 [DeepSeek 包版本号](package.json)。仅更新知识库文档时，开启新任务即可，无需更新插件。
+可对照 [Codex 和 AGY 的版本号](plugins/sld/plugin.json) 或 [DeepSeek 包版本号](package.json)。除豆包随包快照外，仅更新知识库文档时，开启新任务即可，无需更新插件。
 
 ## 按客户端安装
 
@@ -215,6 +219,51 @@ gemini extensions install https://github.com/Bluenessdrops/SelfLearningDesign-Pl
 
 更新使用 `gemini extensions update sld`，随后重启 CLI。[Google 正在将 Gemini CLI 迁往 Antigravity](https://geminicli.com/)。此入口供仍可用的 Gemini CLI 环境使用，AGY 用户请按上方 AGY 步骤安装。
 
+### 豆包
+
+豆包版使用[标准协议个人插件](https://open.doubao.com/document/plugin-docs-center/getting-started/what-is-plugin)。在电脑上准备 **Node.js 22.13 或更高版本** 和[豆包官方 CLI](https://open.doubao.com/document/plugin-docs-center/build/prepare-dev-env-dbx-cli)。已拿到 `sld-doubao.zip` 的用户解压后，直接进入含 `project.json` 和 `plugin.json` 的目录，跳到第二步。
+
+**1. 从 GitHub 生成个人工程**。在空目录中执行。命令仅匿名获取两个公开库，忽略本机的 SLD 配置，在仓库外生成 `sld-doubao`。
+
+```sh
+git clone --depth 1 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin.git
+node SelfLearningDesign-Plugin/install.mjs doubao --output .
+cd sld-doubao
+```
+
+**2. 登录并检查工程**。已安装 dbx 可跳过第一行。首次使用应显示 `personal`、`plugin` 和未关联。只上传生成的工程，上传前检查里面没有个人文件。
+
+```sh
+npm install -g @doubao-dev/cli
+dbx auth login
+dbx config list
+```
+
+**3. 保存到当前豆包账号**。确认账号和目录正确后运行下面的命令。个人工程直接生效，不提交商店审核。
+
+```sh
+dbx upload
+```
+
+在同一账号支持插件的豆包会话中试用。无需依赖斜杠命令。
+
+```text
+请用 SLD 检查这个原型的失败状态和重试路径。
+请用 SLD design 根据现有原型设计正式 UI。
+请用 SLD prd 从这张设计稿反推需求。
+```
+
+**能力与更新**　只注册一个技能。能运行 Node.js 时可使用共享分流脚本，否则按技能说明判断。两套公开资料随包携带，按需读取。没有私库连接、每轮 GitHub 刷新或 Hooks 强制拦截。生图、附件读取和 Figma 操作取决于当前会话提供的工具与权限。
+
+保留原工程和 `project.json`。在包含 `SelfLearningDesign-Plugin` 和 `sld-doubao` 的父目录运行以下命令。生成器保留个人工程绑定和本地同步记录，检测到手动改动会停止。核对原账号与工程 ID 后再在工程目录执行 `dbx upload`。不要把已绑定的工程发给别人。
+
+```sh
+git -C SelfLearningDesign-Plugin pull --ff-only
+node SelfLearningDesign-Plugin/install.mjs doubao --output .
+cd sld-doubao
+dbx config list
+```
+
 ### 其他客户端的 Skill 安装
 
 此表提供独立技能和本地脚本。**没有自动拦截**，需要客户端能运行 Node.js 与 Git，并按照[需求流程](plugins/sld/skills/sld/prd.md)或[设计流程](plugins/sld/skills/sld/workflow.md) 手动检查。以下示例安装 GitHub Copilot 版。其他客户端只替换第二行末尾的 `copilot`，只装目标客户端。
@@ -238,6 +287,8 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 重启或刷新技能，选择 `sld` 并明确说“请用 SLD”。同一客户端的不同界面可能共用技能目录。更新时使用最新干净副本和相同参数，安装器会保留上版备份，检测到手动修改时停止。目录有定制时可追加 `--output <技能父目录>`。不支持本地命令的聊天客户端无法执行这套脚本。
 
 ## 检查是否装好
+
+豆包请用上面的示例核对两种模式，询问随包来源和版本。下面的连接检查与自选仓库配置适用于其他本地客户端。
 
 开一个新会话，选择上表的技能，粘贴这句。
 
@@ -305,7 +356,7 @@ PRD 库按 `SKILL.md` 指引选读，可在库根目录的 `sld-plan.json` 里�
 
 ## 更新与隐私
 
-- 每个新任务重新核实默认分支，权限恢复后优先使用本机配置库。进行中的任务锁定已选来源和版本，避免中途混用。插件代码和知识库分别更新。
+- 除豆包外，每个新任务重新核实默认分支，权限恢复后优先使用本机配置库。进行中的任务锁定已选来源和版本，避免中途混用。插件代码和知识库分别更新。
 - 本地数据默认保存在 Windows 的 `%USERPROFILE%\Documents\Codex\SLD-User` 或其他系统的 `~/.local/share/selflearningdesign`。可将 `SLD_HOME` 指向个人专用的绝对路径。目录里的 `profile.json` 记录仓库名，可选的 `plan` 字段优先于仓库中的阅读清单。
 - 新适配器的默认目录为以上目录下的 `clients/<客户端参数>`，Claude 使用 `claude`，Gemini CLI 使用 `gemini`。需沿用原资料时，在允许使用资料的客户端单独配置仓库，或明确将该进程的 `SLD_HOME` 指向已有资料目录。系统级设置会影响多个客户端。
 - 本机保留浅层 Git 对象、资料快照和任务记录。不要将这个目录放进共享项目、公共仓库或安装包。撤销 GitHub 权限不会删除已下载的副本。仅授权可信人员。读取的片段会进入当前 AI 会话，请确认资料允许在此环境使用。
@@ -315,7 +366,7 @@ PRD 库按 `SKILL.md` 指引选读，可在库根目录的 `sld-plan.json` 里�
 
 在本仓库根目录运行 `node --test`。自动测试使用临时目录和模拟事件。修改共享代码后执行 `node adapters/build.mjs` 同步 Claude 和 Gemini 文件，再用 `node adapters/build.mjs --check` 检查一致性。
 
-0.7.0 增加了交付物分流、模式切换、PRD 文档与需求板验收测试。自动检查使用模拟工具回执，实际画布与生图仍需在目标客户端验证。
+0.8.0 新增豆包个人工程、分流脚本和更新保护测试。用 dbx 1.0.4 核对了本地工程类型，未登录豆包账号上传或进行真机验证。
 
 ## 开源许可
 

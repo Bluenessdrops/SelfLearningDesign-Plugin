@@ -1,10 +1,11 @@
-// Offline installation. No edits to shared hooks, permissions, or other plugins.
+// Doubao exports public snapshots. Other installers run offline.
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {randomUUID,createHash} from 'node:crypto'
 import {filesFor} from './adapters/build.mjs'
+import {exportDoubao} from './adapters/doubao.mjs'
 
 const base=path.dirname(fileURLToPath(import.meta.url))
 const source=path.join(base,'plugins','sld')
@@ -75,8 +76,9 @@ function existing(target,client){
 }
 
 export function install(client,destination){
+  if(client==='doubao')return exportDoubao(destination)
   const dirs=destinations()
-  if(!Object.hasOwn(dirs,client))fail('node install.mjs <'+Object.keys(dirs).join('|')+'> [--output DIR]')
+  if(!Object.hasOwn(dirs,client))fail('node install.mjs <doubao|'+Object.keys(dirs).join('|')+'> [--output DIR]')
   const parent=destination?path.resolve(destination):dirs[client]
   if(!path.isAbsolute(parent))fail('目标目录必须为绝对路径。')
   const target=path.join(parent,'sld')
@@ -112,6 +114,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     if(args.length&&(args.length!==2||args[0]!=='--output'||!args[1]))fail('可选参数为 --output <上级目录>。')
     const result=install(target,args[1])
     console.log(JSON.stringify(result,null,2))
-    console.log(args.length?'已生成本地目录。':['agy','cursor'].includes(target)?'请在客户端中检查插件和钩子，再开新会话。':'仅安装了技能。请手动执行阅读与验收流程。')
+    console.log(target==='doubao'?'已生成个人插件工程。请核对内容后在工程目录运行 dbx upload。尚未上传。':
+      args.length?'已生成本地目录。':['agy','cursor'].includes(target)?'请在客户端中检查插件和钩子，再开新会话。':'仅安装了技能。请手动执行阅读与验收流程。')
   }catch(e){console.error('SLD · '+e.message);process.exitCode=1}
 }

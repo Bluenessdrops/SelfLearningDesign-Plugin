@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English** · [GPL-3.0-only](LICENSE)
 
-Choose SLD once for requirements, prototypes or production UI in Codex, Antigravity, DeepSeek Harness, Claude Code, Cursor and Gemini CLI. [Eight other clients](#skill-installation-for-other-clients) have standalone skills. The [public PRD library](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) and [public design library](https://github.com/Bluenessdrops/SelfLearningDesign) work without a GitHub account.
+Choose SLD once for requirements, prototypes or production UI in Codex, Antigravity, DeepSeek Harness, Claude Code, Cursor, Gemini CLI and [Doubao](#doubao). [Eight other clients](#skill-installation-for-other-clients) have standalone skills. The [public PRD library](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) and [public design library](https://github.com/Bluenessdrops/SelfLearningDesign) work without a GitHub account.
 
 ## How SLD works
 
@@ -49,6 +49,7 @@ Please install this plugin for me.
 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin
 
 Detect my current client and install only its version from the README. Preserve my settings.
+For Doubao, build the personal plugin locally and check the two public revisions. Leave login and upload to me.
 Verify the skill and applicable hooks. Test both public libraries separately with a temporary SLD_HOME. Do not read personal documents or generate images. Report whether automatic tool blocking is available.
 ```
 
@@ -66,13 +67,14 @@ Check the client, Git, and Node.js 18+ first. Follow the English README on the m
 • For Google Antigravity, run node install.mjs agy in a clean checkout.
 • For DeepSeek Harness, prefer the built-in plugin manager and the native package from this GitHub repository. If an external command requires me to quit Desktop, give me one command to paste after I quit. Leave the app open and do not switch to the skill-only installation automatically.
 • Use this repository’s Claude marketplace for Claude Code, node install.mjs cursor for Cursor, and the extension installer for Gemini CLI.
+• For Doubao use Node.js 22.13+, run node install.mjs doubao, and check the generated personal project using dbx config list. Keep the repository root out of uploads.
 • For a standalone skill, choose one installer argument from the table and explain that it offers no automatic tool blocking.
 Check the installed version, the sld skill, and hook status. Leave trust and permission decisions to me. Test the public library with a temporary SLD_HOME. Do not read personal documents or generate images. Tell me how to start a new session and what remains unverified.
 ```
 
 </details>
 
-Local workflows require Git, Node.js 18 or later, HTTPS access to GitHub and the client’s own prerequisites. Your client provides the design and image tools. Codex, AGY and DSH keep their shared settings. New adapters use separate directories and default to the public library. An explicit `SLD_HOME` overrides those defaults.
+Except for Doubao, local workflows require Git, Node.js 18 or later, HTTPS access to GitHub and the client’s own prerequisites. Your client provides the design and image tools. Codex, AGY and DSH keep their shared settings. Claude, Cursor, Gemini CLI and standalone skills use separate directories and default to the public library. An explicit `SLD_HOME` overrides those defaults.
 
 | Client | Installation | Try it in a new chat |
 | --- | --- | --- |
@@ -82,6 +84,7 @@ Local workflows require Git, Node.js 18 or later, HTTPS access to GitHub and the
 | [Claude Code](#claude-code) | Native marketplace | `/sld:sld Review this image` |
 | [Cursor](#cursor) | Local plugin | `Use SLD to review this image` |
 | [Gemini CLI](#gemini-cli) | Extension | `/sld Review this image` |
+| [Doubao](#doubao) | Personal plugin via the official dbx CLI | `Use SLD to review this wireframe` |
 | [Copilot, OpenCode, Cline, Kiro, Qwen Code, OpenClaw, Devin, legacy Windsurf](#skill-installation-for-other-clients) | Skill only | Select `sld`, ask for a review and follow the manual checks |
 
 ## Update an existing installation
@@ -104,9 +107,10 @@ If I need to quit, restart, or review trust settings, tell me how and leave thos
 | [DeepSeek Harness](#deepseek-harness-dsh) | Update SLD in the plugin manager and restart the app. For command-line installations, see below. |
 | [Claude Code](#claude-code) | Refresh the marketplace, update the plugin and reload. |
 | [Gemini CLI](#gemini-cli) | Run `gemini extensions update sld` and restart. |
+| [Doubao](#doubao) | Rebuild the same personal project and verify its identity before running `dbx upload` again. |
 | [Cursor](#cursor) and [standalone skills](#skill-installation-for-other-clients) | Rerun the installation command in a fresh checkout. |
 
-Compare the loaded version with the [Codex and AGY manifest](plugins/sld/plugin.json) or [DeepSeek package](package.json). If only the knowledge base changed, start a new task. No plugin update is needed.
+Compare the loaded version with the [Codex and AGY manifest](plugins/sld/plugin.json) or [DeepSeek package](package.json). Except for the bundled Doubao snapshots, a new task picks up library changes without a plugin update.
 
 ## Install by client
 
@@ -219,6 +223,51 @@ gemini extensions install https://github.com/Bluenessdrops/SelfLearningDesign-Pl
 
 Update with `gemini extensions update sld` and restart the CLI. [Google is transitioning Gemini CLI to Antigravity](https://geminicli.com/). Use the extension where Gemini CLI is still available. Antigravity users should follow the AGY instructions above.
 
+### Doubao
+
+SLD uses the [standard personal plugin format](https://open.doubao.com/document/plugin-docs-center/getting-started/what-is-plugin). Prepare **Node.js 22.13 or later** and [Doubao Dev CLI](https://open.doubao.com/document/plugin-docs-center/build/prepare-dev-env-dbx-cli). If you already have `sld-doubao.zip`, extract it, enter the folder with `project.json` and `plugin.json`, and start at step 2.
+
+**1. Build from GitHub** in an empty directory. The exporter fetches both public libraries anonymously and ignores local SLD settings. It creates a separate `sld-doubao` project outside the repository.
+
+```sh
+git clone --depth 1 https://github.com/Bluenessdrops/SelfLearningDesign-Plugin.git
+node SelfLearningDesign-Plugin/install.mjs doubao --output .
+cd sld-doubao
+```
+
+**2. Sign in and inspect the project.** Skip the first command if dbx is installed. A new project should report `personal`, `plugin` and no linked ID. Upload only the generated project after checking it for unrelated files.
+
+```sh
+npm install -g @doubao-dev/cli
+dbx auth login
+dbx config list
+```
+
+**3. Save to your current Doubao account.** After verifying the account and project directory, run the command below. A personal upload takes effect without submitting to the store.
+
+```sh
+dbx upload
+```
+
+Try these in a plugin-enabled session on the same account. No slash command is required.
+
+```text
+Use SLD to review failure states and retries in this wireframe.
+Use SLD design to turn this prototype into production UI.
+Use SLD prd to write requirements from this mockup.
+```
+
+**Capabilities and updates.** The single skill can use the shared routing script when Node.js is available, or follow the written routing rules. Doubao reads relevant sections of bundled public snapshots. Private profiles, live GitHub refresh and enforced hooks are unavailable. File access, image generation and Figma depend on the tools and permissions in the actual session.
+
+Keep your original project and `project.json`. Run the following from the parent of `SelfLearningDesign-Plugin` and `sld-doubao`. The exporter preserves local binding and sync records and stops on unrecognized edits. Check the same account and project ID before running `dbx upload` again from the project folder. Keep bound projects private.
+
+```sh
+git -C SelfLearningDesign-Plugin pull --ff-only
+node SelfLearningDesign-Plugin/install.mjs doubao --output .
+cd sld-doubao
+dbx config list
+```
+
 ### Skill installation for other clients
 
 These packages include the skill and local scripts. **No automatic tool blocking.** The client needs Node.js and Git access. Follow the [PRD workflow](plugins/sld/skills/sld/prd.md) or [design workflow](plugins/sld/skills/sld/workflow.md). This example installs the GitHub Copilot version. For another client replace `copilot` at the end of the second line with one target below.
@@ -242,6 +291,8 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 Restart or refresh skills, select `sld` and ask to use SLD. Different interfaces may share the same client directory. To update, rerun the same command from a fresh checkout. The installer backs up the previous version and stops on local edits. Append `--output <skills-parent-directory>` for a custom path. Chat-only clients without shell access cannot run the local workflow.
 
 ## Verify the installation
+
+On Doubao, test the examples above and ask for bundled versions. The connection checks and custom repository settings below apply to other local clients.
 
 Start a new chat, select the skill as shown in the table, and paste this prompt.
 
@@ -311,7 +362,7 @@ Section numbers start at 1 and follow Markdown level-two headings (`## `). SLD a
 
 ## Updates and privacy
 
-- Each new task checks the default branch again. When access returns, SLD prefers your configured repository. Active tasks keep the same source and commit. Plugin and library updates are independent.
+- Outside Doubao, each new task checks the default branch again. When access returns, SLD prefers your configured repository. Active tasks keep the same source and commit. Plugin and library updates are independent.
 - Local data lives in `%USERPROFILE%\Documents\Codex\SLD-User` on Windows and `~/.local/share/selflearningdesign` elsewhere. Set `SLD_HOME` to an absolute path to use another personal directory. The optional `plan` field in `profile.json` takes precedence over the repository plan.
 - New adapters default to `clients/<installer-argument>` under that directory. Claude uses `claude` and Gemini CLI uses `gemini`. To reuse an approved source, configure it in the new client or explicitly set that process’s `SLD_HOME` to an existing profile directory. A system-wide override affects multiple clients.
 - Your machine retains shallow Git objects, document snapshots, and task records. Keep this directory out of shared projects, public repositories, and installation packages. Revoking GitHub access does not erase downloaded copies. Document excerpts enter the current AI conversation. Use only approved clients and grant access only to trusted people.
@@ -321,7 +372,7 @@ Section numbers start at 1 and follow Markdown level-two headings (`## `). SLD a
 
 Run `node --test` in the repository root. Tests use temporary directories and simulated events. After editing the shared code, run `node adapters/build.mjs` to sync the Claude and Gemini packages, then `node adapters/build.mjs --check` to detect drift.
 
-Version 0.7.0 adds tests for routing, mode switches, PRD documents and annotated boards. Tests use simulated tool results. Verify live canvas edits and image generation separately in your client.
+Version 0.8.0 adds tests for Doubao personal projects, routing and update protection. Local project recognition was checked with dbx 1.0.4. Upload and signed-in sessions on actual devices remain unverified.
 
 ## License
 
