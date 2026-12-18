@@ -82,11 +82,26 @@ function configure(env,[m,type,target],api){
   return m+' · '+type+' · 仅后续变更使用此配置，旧队列不会转发到新目标。'
 }
 function payload(s){
-  return {task:s.lineage||s.id,mode:modeOf(s),kind:s.mode,product:s.product,file:s.file,output:s.output||'',
+  return {...(s.relay?{relay:s.relay}:{}),task:s.lineage||s.id,mode:modeOf(s),kind:s.mode,product:s.product,file:s.file,output:s.output||'',
     source:s.source.id,stage:s.stage,rev:s.rev,active:s.active,waiting:s.waiting||'',pending:!!s.pending,
     plan:s.plan||s.previousPlan||[],checkpoint:s.checkpoint||'',decisions:s.decisions||{},result:s.report?.status||(s.cancelled?'已取消':'')}
 }
+const fields={goal:'原始需求',done:'已完成与证据',next:'待办与下一步',constraints:'约束、偏好与纠正',refs:'资源入口',reasons:'决定与依据',attempts:'失败方案与避坑',quotes:'获准摘录'}
+export function relay(level,data){
+  check(['standard','full'].includes(level)&&data&&typeof data==='object'&&!Array.isArray(data),'relay standard|full 需要结构化摘要')
+  const required=Object.keys(fields).slice(0,level==='full'?7:5)
+  check(required.every(k=>typeof data[k]==='string'&&data[k].trim())&&
+    Object.entries(data).every(([k,v])=>(required.includes(k)||level==='full'&&k==='quotes')&&typeof v==='string'&&v.length<=12000),
+    '交接字段不完整、超长或含未允许字段，请核对 runtime.md')
+  return {level,data}
+}
+export function relayText(pack){
+  if(!pack)return ''
+  const {level,data}=relay(pack.level,pack.data)
+  return ['## '+(level==='full'?'完整':'标准')+'交接快照',...Object.entries(fields).filter(([k])=>data[k]).map(([k,v])=>'### '+v+'\n'+data[k])].join('\n\n')
+}
 function validate(r,m){
+  if(r.relay!==undefined)relay(r.relay?.level,r.relay?.data)
   const {id,...body}=r
   check(['extend','asset','concept','prd'].includes(r.kind)&&(r.kind==='prd')===(m==='prd')&&
     /^[a-f0-9]{40}$/.test(r.source)&&typeof r.at==='string'&&new Date(r.at).toISOString()===r.at&&
@@ -103,7 +118,7 @@ function validate(r,m){
 }
 function markdown(r){
   return ['# SLD · '+r.product,r.mode+' / '+r.kind+' '+r.output+' · '+r.stage+' v'+r.rev+' '+r.result,
-    r.at+' · '+r.device,'任务 '+r.task,'目标 '+r.file,'规则 '+r.source,...r.plan,r.checkpoint,
+    r.at+' · '+r.device,'任务 '+r.task,'目标 '+r.file,'规则 '+r.source,...r.plan,relayText(r.relay),r.checkpoint,
     r.waiting?'等待 '+r.waiting:'',r.pending?'写入结果未知，请先只读核实。':'',
     ...Object.entries(r.decisions).map(([q,d])=>q+' '+d.status+' '+d.detail),
     '仅供核对。接管前确认原会话已停止，重新验证产物和权限。'].filter(Boolean).join('\n\n')+'\n'
@@ -220,7 +235,7 @@ function catalog(env,api,only){
 export function discover(env,api=github){
   const {heads,warnings,conflict}=catalog(env,api)
   const rows=heads.filter(r=>r.active||conflict(r)).map(r=>[
-    conflict(r)?'冲突，暂停接管':'异地摘要',r.mode,JSON.stringify(r.product),r.at,r.device.slice(0,8),r.id
+    conflict(r)?'冲突，暂停接管':r.relay?'主动交接 '+r.relay.level:'异地摘要',r.mode,JSON.stringify(r.product),r.at,r.device.slice(0,8),r.id
   ].join(' · '))
   return [...new Set(warnings),...rows,rows.length?'仅显示可见版本，可能有同步延迟。先 sync show 模式 版本号，核对旧设备已停。':''].filter(Boolean).join('\n')
 }

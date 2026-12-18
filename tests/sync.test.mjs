@@ -143,3 +143,21 @@ test('explicit conflict resolution requires every other head',t=>{
   c.start(chosen,'--resolve='+a.state().portable.id)
   assert.doesNotMatch(c.run('resume'),/冲突/)
 })
+test('relay full crosses clients and retains pending decisions without permissions',t=>{
+  const {a,b,cloud}=fixture(t)
+  for(const m of [a,b])m.run('sync','set','prd','folder',cloud)
+  a.start()
+  a.run('decision','Q01','open','permission')
+  const data={goal:'g',done:'d',next:'verify',constraints:'c',refs:'r'}
+  assert.throws(()=>a.run('relay','standard',JSON.stringify({...data,quotes:'private'})))
+  assert.throws(()=>a.run('relay','full',JSON.stringify(data)))
+  assert.throws(()=>a.run('relay','standard',JSON.stringify({...data,refs:'password=example'})))
+  assert.match(a.run('relay','standard',JSON.stringify(data)),/handoff.md/)
+  a.run('relay','full',JSON.stringify({...data,reasons:'because',attempts:'failed'}))
+  const id=a.state().portable.id
+  assert.match(b.run('receive'),/主动交接 full/)
+  assert.match(b.run('sync','show','prd',id),/because/)
+  assert.match(b.start('--from='+id),/failed/)
+  assert.equal(b.state().decisions.Q01.status,'open')
+  assert.equal(b.state().recovering,true)
+})

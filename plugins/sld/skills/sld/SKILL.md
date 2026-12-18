@@ -7,6 +7,10 @@ description: Use SLD for requirements, annotated prototypes, UI design, assets o
 
 在任务原目录运行 `node "<本技能绝对路径>/scripts/sld.mjs" 命令`。每次附加钩子给出的完整 `--session`。没有钩子时手动核对步骤，说明没有自动拦截。配置和连接检查只操作指定来源，默认检查设计库。
 
+## 主动交接与接棒
+
+用户说「SLD 交接」、换模型或 hand over 时，先读 [主动交接](runtime.md)，默认标准交接，明确要求完整时用 full。由当前助手整理上下文，运行 relay 后报告文件路径、版本和同步状态。用户说「SLD 接棒」或 receive 时先按 runtime.md 核查交接，不开空白任务。不要将交接误当成项目复盘。
+
 ## 公共执行约定
 
 评审先报阻断和建议。只交付指定产物，验证深度按用途和风险决定。同任务同版本同范围已读材料不重复展开，输入变化沿依赖检查。合并相关查询，失败先查现状，修改后的产物重新取证。详见[效率与恢复](runtime.md)。单独请求 SLD resume 或恢复时先查看本目录活动任务，按原模式接手，勿先开新任务。SLD grill me 用 PRD 库内问询流程。

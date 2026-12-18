@@ -1,4 +1,4 @@
-import {setupHint,snapshot,flush,sync,discover,lookup} from './sync.mjs'
+import {relay,relayText,setupHint,snapshot,flush,sync,discover,lookup} from './sync.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -48,7 +48,7 @@ function recovery(s){
   return [s.id+' · '+domain(s)+' · '+s.product+' · '+s.stage+' v'+s.rev+' · '+(s.updated||''),
     '目标 '+s.file+' · '+s.source.id,
     s.plan?.join(' / '),s.pending?'上次写入结果不明，先只读查证再 reconcile。':'',
-    s.checkpoint,s.waiting?'等待 '+s.waiting:'',
+    relayText(s.relay),s.checkpoint,s.waiting?'等待 '+s.waiting:'',
     ...Object.entries(s.decisions||{}).map(([key,d])=>key+' '+d.status+' '+d.detail)
   ].filter(Boolean).join('\n')
 }
@@ -283,13 +283,13 @@ function execute(args,env,cwd,resolve){
   const [cmd,...params]=args.filter(x=>!/^--(pin|session|from|resolve)=/.test(x)),[a,b,c,...more]=params
   const sid=session || env.SLD_SESSION_ID || env.CODEX_THREAD_ID || 'manual'
   const loc=pathsFor(cwd,sid,env)
-  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · memory design|prd configure OWNER/REPO · material design|prd 文件路径 · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · checkpoint · sync · resume · decision · decisions · wait · continue · engineer · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
+  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · memory design|prd configure OWNER/REPO · material design|prd 文件路径 · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · checkpoint · relay standard|full - · receive · sync · resume · decision · decisions · wait · continue · engineer · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
   if(cmd==='sync'){
     const state=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
     if(a==='show'&&state.active)ensure(domain(state)===b,'只查看当前模式的断点。')
     return sync(env,params,state)
   }
-  if(cmd==='resume'){
+  if(cmd==='resume'||cmd==='receive'){
     const local=resume(loc,params)
     return [local,!a&&discover(env)].filter(Boolean).join('\n')
   }
@@ -364,10 +364,10 @@ function execute(args,env,cwd,resolve){
         ensure(incoming.kind===a&&incoming.product===b&&incoming.file===c&&incoming.output===(output||'')&&incoming.source===source.id,
           '请核对模式、产品、目标、产物和原规则版本。')
         Object.assign(s,{lineage:incoming.task,portable:{id:incoming.id,parents:incoming.parents},
-          checkpoint:incoming.checkpoint,previousPlan:incoming.plan,decisions:incoming.decisions,recovering:true,
+          relay:incoming.relay,checkpoint:incoming.checkpoint,previousPlan:incoming.plan,decisions:incoming.decisions,recovering:true,
           rev:incoming.rev,
           pending:incoming.pending?'unverified':null})
-        handoff='异地接管，先核对实物、未决项和写入结果，再 recovered。\n'
+        handoff=relayText(s.relay)+'\n异地接管，先核对实物、未决项和写入结果，再 recovered。\n'
       }
       {
         const ns=prd?'prd':''
@@ -386,6 +386,17 @@ function execute(args,env,cwd,resolve){
       ensure(info(params),'请说明用户取消或切换任务的依据。')
       s.active=false;s.cancelled=info(params)
       return '已停止跟踪。画布未回退，本次未验收。'
+    }
+    if(cmd==='relay'){
+      ensure(!c&&b,'relay standard|full -，从标准输入读取 JSON')
+      let data
+      try{data=JSON.parse(b==='-'?fs.readFileSync(0,'utf8'):b)}
+      catch{throw Error('交接摘要需要有效 JSON')}
+      s.relay=relay(a,data)
+      s.checkpoint=data.next
+      if(s.portable)delete s.portable.tag
+      const dir=snapshot(env,s)
+      return '已生成本机交接 '+path.join(dir,'handoff.md')+'\n版本 '+s.portable.id+'。请核对接收端，原任务保留。'
     }
     if(cmd==='checkpoint'){
       if(!a)return recovery(s)
@@ -663,7 +674,7 @@ export function hook(e,env=process.env,options={}){
   const guarded=promptGuard(e,env,explicit||followup,options.latestPrompt)
   if(event==='UserPromptSubmit'&&blind)return {}
   const session=/^[A-Za-z0-9_-]{1,128}$/.test(sid)?'本轮 SLD 命令在任务原目录执行，均附加 --session='+sid+'。':''
-  if(event==='UserPromptSubmit'&&explicit&&/\bsld\s+resume\b/i.test(e.prompt||'')){
+  if(event==='UserPromptSubmit'&&explicit&&/\bsld\s*(?:resume\b|receive\b|接棒)/i.test(e.prompt||'')){
     return context(event,'先用 resume 查看本目录活动任务和已配置的异地摘要，按 runtime.md 核实旧会话与写入结果。接管前不选新库。'+session)
   }
   if(event==='UserPromptSubmit'&&(explicit||current.active||followup)){
