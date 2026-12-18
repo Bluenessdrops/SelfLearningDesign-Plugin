@@ -1,4 +1,4 @@
-import {relay,relayText,setupHint,snapshot,flush,sync,discover,lookup} from './sync.mjs'
+import {generalRelay,relay,relayText,setupHint,snapshot,flush,sync,discover,lookup} from './sync.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -381,7 +381,7 @@ function execute(args,env,cwd,resolve){
       return setupHint(env)+handoff+summary(s)+'\n'+read(s)
     }
     const followup=cmd==='handoff'&&s.report&&s.product&&(!s.route?.mode||s.route.mode===domain(s))
-    ensure(s.active||followup,'没有活动的 SLD 任务。请先按 workflow.md 启动。')
+    ensure(cmd==='relay'||s.active||followup,'没有活动的 SLD 任务。请先按 workflow.md 启动。')
     if(cmd==='cancel'){
       ensure(info(params),'请说明用户取消或切换任务的依据。')
       s.active=false;s.cancelled=info(params)
@@ -392,7 +392,9 @@ function execute(args,env,cwd,resolve){
       let data
       try{data=JSON.parse(b==='-'?fs.readFileSync(0,'utf8'):b)}
       catch{throw Error('交接摘要需要有效 JSON')}
-      s.relay=relay(a,data)
+      const pack=relay(a,data)
+      if(!s.active)return generalRelay(env,pack)
+      s.relay=pack
       s.checkpoint=data.next
       if(s.portable)delete s.portable.tag
       const dir=snapshot(env,s)

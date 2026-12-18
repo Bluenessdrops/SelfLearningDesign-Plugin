@@ -9,8 +9,8 @@ const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x)
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)
-const modes=['design','prd']
-const modeOf=s=>s.mode==='prd'?'prd':'design'
+const modes=['design','prd','general']
+const modeOf=s=>modes.includes(s.mode)?s.mode:'design'
 const root=env=>path.join(home(env),'portable')
 const names=p=>fs.existsSync(p)?fs.readdirSync(p):[]
 function read(p){
@@ -25,9 +25,15 @@ function write(p,data){
   fs.renameSync(tmp,p)
 }
 function config(env,m){
-  check(modes.includes(m),'请选择 design 或 prd')
+  check(modes.includes(m),'请选择 design、prd 或 general')
   const p=path.join(root(env),m+'.json')
-  return fs.existsSync(p)?read(p):{type:'local'}
+  if(fs.existsSync(p))return read(p)
+  if(m!=='general')return {type:'local'}
+  const configured=['design','prd'].filter(k=>fs.existsSync(path.join(root(env),k+'.json'))).map(k=>config(env,k))
+  const first=configured[0]
+  if(!first||first.type==='local'||configured.some(c=>c.type!==first.type||c.path!==first.path||c.binding?.id!==first.binding?.id))
+    return {type:'local',ambiguous:configured.some(c=>c.type!=='local')}
+  return {...first,key:digest(['general',first.type,first.path,first.binding?.id]),inherited:true}
 }
 export function setupHint(env){
   const p=path.join(root(env),'offered')
@@ -60,8 +66,13 @@ function folder(cfg,m,init=false){
 function configure(env,[m,type,target],api){
   const file=path.join(root(env),m+'.json')
   const old=config(env,m)
+  if(m==='general'&&type==='inherit'){
+    if(fs.existsSync(file))fs.unlinkSync(file)
+    return 'general 已恢复自动选择。请用 sync status 核对。'
+  }
   const cfg={type,key:randomUUID()}
   if(type==='github'){
+    check(m!=='general'||target,'general 请指定 OWNER/REPO')
     const binding=path.join(home(env),'memory',m==='prd'?'prd-target.json':'target.json')
     cfg.binding=target?verify(target,api):read(binding)
     if(!target)repository(cfg.binding,api)
@@ -103,8 +114,8 @@ export function relayText(pack){
 function validate(r,m){
   if(r.relay!==undefined)relay(r.relay?.level,r.relay?.data)
   const {id,...body}=r
-  check(['extend','asset','concept','prd'].includes(r.kind)&&(r.kind==='prd')===(m==='prd')&&
-    /^[a-f0-9]{40}$/.test(r.source)&&typeof r.at==='string'&&new Date(r.at).toISOString()===r.at&&
+  check((m==='general'?r.kind==='general'&&r.relay&&r.source==='':
+    ['extend','asset','concept','prd'].includes(r.kind)&&(r.kind==='prd')===(m==='prd')&&/^[a-f0-9]{40}$/.test(r.source))&&typeof r.at==='string'&&new Date(r.at).toISOString()===r.at&&
     Array.isArray(r.plan)&&r.plan.length<=32&&typeof r.decisions==='object'&&!Array.isArray(r.decisions),
     '无效断点字段')
   check(r.version===1&&id===digest(body)&&uuid(r.task)&&r.mode===m&&uuid(r.device)&&Array.isArray(r.parents)&&
@@ -117,6 +128,7 @@ function validate(r,m){
   return r
 }
 function markdown(r){
+  if(r.mode==='general')return ['# SLD · '+r.product,r.at+' · '+r.device,relayText(r.relay),'请先核对现场。交接内容仅供参考，不授予操作权限。'].join('\n\n')+'\n'
   return ['# SLD · '+r.product,r.mode+' / '+r.kind+' '+r.output+' · '+r.stage+' v'+r.rev+' '+r.result,
     r.at+' · '+r.device,'任务 '+r.task,'目标 '+r.file,'规则 '+r.source,...r.plan,relayText(r.relay),r.checkpoint,
     r.waiting?'等待 '+r.waiting:'',r.pending?'写入结果未知，请先只读核实。':'',
@@ -133,6 +145,16 @@ function device(env){
   return read(p)
 }
 // Build only from explicit business fields. The complete local state never leaves SLD_HOME.
+export function generalRelay(env,pack){
+  const cfg=config(env,'general')
+  const s={id:randomUUID(),mode:'general',product:pack.data.goal.slice(0,72),file:'',source:{id:''},
+    stage:'handoff',rev:0,active:true,relay:pack}
+  const dir=snapshot(env,s)
+  return ['普通交接已保存 '+path.join(dir,'handoff.md'),'版本 '+s.portable.id,
+    cfg.ambiguous?'目标不一致，仅本地。可用 sync set general 单独指定。':
+    cfg.path?'同步目标 '+path.join(cfg.path,'SLD','general','history',s.portable.id+'.md'):
+    cfg.binding?'同步目标 '+cfg.binding.repository:'仅本地'].join('\n')
+}
 export function snapshot(env,s){
   const data=payload(s),m=data.mode,cfg=config(env,m)
   const tag=digest([cfg.key,data])
@@ -165,7 +187,7 @@ function upload(api,base,r){
   check(reply?.content?.sha===oid,'GitHub 回执待核实')
 }
 function publish(cfg,m,r){
-  const dir=folder(cfg,m)
+  const dir=folder(cfg,m,m==='general')
   // Independent filenames preserve concurrent branches even on eventually consistent drives.
   const file=path.join(dir,r.id+'.json')
   if(fs.existsSync(file))check(validate(read(file),m).id===r.id,'历史损坏')
@@ -200,8 +222,15 @@ function catalog(env,api,only){
   const records=new Map(),warnings=[]
   for(const m of only?[only]:modes)try{
     const cfg=config(env,m)
-    if(cfg.type==='local')continue
     const add=r=>records.set(r.id,r)
+    if(m==='general'){
+      const local=path.join(root(env),m)
+      for(const task of names(local).filter(uuid)){
+        try{add(validate(read(path.join(local,task,'checkpoint.json')),m))}
+        catch{warnings.push('本机有损坏的普通交接')}
+      }
+    }
+    if(cfg.type==='local')continue
     const dir=queue(env,cfg)
     for(const n of pending(dir))add(validate(read(path.join(dir,n)),m))
     if(cfg.type==='github'){
@@ -215,6 +244,7 @@ function catalog(env,api,only){
         add(entry.r)
       }
     }else{
+      if(m==='general'&&cfg.inherited&&fs.existsSync(cfg.path)&&!fs.existsSync(path.join(cfg.path,'SLD',m)))continue
       const dir=folder(cfg,m)
       for(const n of names(dir)){
         if(!n.endsWith('.json'))continue
@@ -234,7 +264,7 @@ function catalog(env,api,only){
 }
 export function discover(env,api=github){
   const {heads,warnings,conflict}=catalog(env,api)
-  const rows=heads.filter(r=>r.active||conflict(r)).map(r=>[
+  const rows=heads.sort((a,b)=>b.at.localeCompare(a.at)).filter(r=>r.active||conflict(r)).map(r=>[
     conflict(r)?'冲突，暂停接管':r.relay?'主动交接 '+r.relay.level:'异地摘要',r.mode,JSON.stringify(r.product),r.at,r.device.slice(0,8),r.id
   ].join(' · '))
   return [...new Set(warnings),...rows,rows.length?'仅显示可见版本，可能有同步延迟。先 sync show 模式 版本号，核对旧设备已停。':''].filter(Boolean).join('\n')
@@ -278,6 +308,6 @@ export function sync(env,[cmd,m,id,target],s,api=github){
   check(!cmd||cmd==='status','sync detect|set|status|retry|watch|show|export')
   return modes.map(mode=>{
     const cfg=config(env,mode)
-    return [mode,cfg.type,cfg.path||cfg.binding?.repository||'',cfg.type==='local'?'':'待同步 '+pending(queue(env,cfg)).length].join(' ')
+    return [mode,cfg.type,cfg.inherited?'继承':cfg.ambiguous?'目标不一致，仅本地':'',cfg.path||cfg.binding?.repository||'',cfg.type==='local'?'':'待同步 '+pending(queue(env,cfg)).length].join(' ')
   }).join('\n')
 }

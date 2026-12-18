@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sld",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "license": "GPL-3.0-only",
   "description": "SelfLearningDesign for Codex · 自动分流需求原型和 UI 设计，支持独立 GitHub 知识库。",
   "author": {

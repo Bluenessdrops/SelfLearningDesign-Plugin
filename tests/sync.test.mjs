@@ -161,3 +161,25 @@ test('relay full crosses clients and retains pending decisions without permissio
   assert.equal(b.state().decisions.Q01.status,'open')
   assert.equal(b.state().recovering,true)
 })
+test('general relay inherits common cloud and is readable on a clean second device',t=>{
+  const {a,b,cloud}=fixture(t)
+  for(const client of [a,b])for(const m of ['design','prd'])client.run('sync','set',m,'icloud',cloud)
+  const data={goal:'dev work',done:'tested',next:'verify',refs:'repo',constraints:'private'}
+  const msg=a.run('relay','standard',JSON.stringify(data))
+  const id=msg.match(/[a-f0-9]{64}/)[0]
+  assert.match(fs.readFileSync(path.join(cloud,'SLD','general','history',id+'.md'),'utf8'),/dev work/)
+  assert.match(b.run('receive'),/dev work/)
+  assert.match(b.run('sync','show','general',id),/verify/)
+  assert.match(a.run('status'),/没有|无进行/)
+  a.run('sync','set','general','local')
+  a.run('relay','standard',JSON.stringify({...data,goal:'local only'}))
+  assert.match(a.run('receive'),/local only/)
+  assert.doesNotMatch(b.run('receive'),/local only/)
+})
+test('conflicting targets keep general handoffs local',t=>{
+  const {a,cloud}=fixture(t)
+  a.run('sync','set','design','folder',cloud)
+  a.run('sync','set','prd','local')
+  assert.match(a.run('relay','standard',JSON.stringify({goal:'dev',done:'d',next:'n',refs:'r',constraints:'c'})),/目标不一致/)
+  assert(!fs.existsSync(path.join(cloud,'SLD','general')))
+})

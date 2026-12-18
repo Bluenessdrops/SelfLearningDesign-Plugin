@@ -1,6 +1,6 @@
 ---
 name: sld
-description: Use SLD for requirements, annotated prototypes, UI design, assets or reviews. 用户指定 SLD 处理需求、原型、设计、评审或配置时使用。支持 prd 与 design。
+description: Use SLD for requirements, annotated prototypes, UI design, assets or reviews. 用户指定 SLD 处理需求、原型、设计、评审或配置时使用。支持 prd、design、普通对话交接与接棒。
 ---
 
 # SLD
@@ -9,7 +9,7 @@ description: Use SLD for requirements, annotated prototypes, UI design, assets o
 
 ## 主动交接与接棒
 
-用户说「SLD 交接」、换模型或 hand over 时，先读 [主动交接](runtime.md)，默认标准交接，明确要求完整时用 full。由当前助手整理上下文，运行 relay 后报告文件路径、版本和同步状态。用户说「SLD 接棒」或 receive 时先按 runtime.md 核查交接，不开空白任务。不要将交接误当成项目复盘。
+用户说「SLD 交接」、换模型或 hand over 时，先读 [主动交接](runtime.md)，默认标准交接，明确要求完整时用 full。普通聊天和开发任务没有活动制作任务时也用 relay，自动保存到 general。由当前助手整理上下文，运行 relay 后报告文件路径、版本和同步状态。用户说「SLD 接棒」或 receive 时先按 runtime.md 核查交接，不开空白任务。不要将交接误当成项目复盘。
 
 ## 公共执行约定
 

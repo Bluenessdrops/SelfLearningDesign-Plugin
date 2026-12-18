@@ -19,6 +19,8 @@ After installation, mention SLD and describe the result you want. Attach any rel
 | Review a design | Use SLD to list launch blockers and suggest fixes. Leave the design unchanged. |
 | Resume work | SLD resume. List unfinished tasks and check whether the last write succeeded. |
 
+**v0.13.1 general handoffs** — Outside production tasks, explicit handoffs use SLD/general/history on the single or shared configured destination. Missing or conflicting destinations default to local storage. Use `sync set general local` to opt out or `sync set general inherit` to resume inheritance. Say “SLD receive” on the other client with matching storage.
+
 **v0.13.0 handoff** — Say “SLD hand over to Gemini” for goals, progress, constraints, references and next steps. Request a full handoff to include decision rationale and failed attempts. Quotes require explicit consent. On the receiving client say “SLD receive”. Configure shared storage or attach handoff.md manually. Local by default, with no automatic transcript backup.
 
 **New in v0.12.0** — Clients that run plugin scripts save progress locally by default. In a new chat on the same device, open the original project directory and say `SLD resume`. Before switching computers, ask SLD to set up recovery on both devices. Choose the same iCloud Drive, OneDrive, custom synced folder or privately owned GitHub repository for each workflow. You can also ask SLD to export a Markdown handoff.
