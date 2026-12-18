@@ -177,3 +177,4 @@ export function memory(env,name,action='show',args=[],api=github,namespace=''){
     return write()
   }finally{fs.closeSync(fd);fs.unlinkSync(lock)}
 }
+export {github,verify,repository}

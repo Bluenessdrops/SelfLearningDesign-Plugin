@@ -69,7 +69,7 @@ test('native installer is repeatable, refuses edited content and installs no kno
   for(const pkg of [path.join(project,'plugins/sld'),dir,separate.target]){
     assert.equal(fs.readFileSync(path.join(pkg,'LICENSE'),'utf8'),license)
   }
-  assert.deepEqual(fs.readdirSync(path.join(separate.target,'scripts')).sort(),['memory.mjs','router.mjs','sld.mjs','source.mjs'])
+  assert.deepEqual(fs.readdirSync(path.join(separate.target,'scripts')).sort(),['memory.mjs','router.mjs','sld.mjs','source.mjs','sync.mjs'])
   assert.throws(()=>install('agy',path.join(root,'skills')))
 })
 

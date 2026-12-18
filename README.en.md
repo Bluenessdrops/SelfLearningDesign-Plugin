@@ -304,7 +304,7 @@ private. Do not generate images or edit any designs.
 
 Verify the public repository and commit for each mode. Test hook interception separately.
 
-## Public rules and optional private workspaces · 0.11.0
+## Public rules and optional private workspaces · 0.12.0
 
 Each new task uses the public design or PRD library. Existing tasks retain their snapshots. Legacy profile.json and prd.json files stay on disk but no longer select rules. A previous memory binding applies only to design. Review existing records before migrating. Private workspaces require an authenticated GitHub CLI and separate bindings per client and mode. Use two different repositories you own. Review their access lists.
 
@@ -317,7 +317,7 @@ node scripts/sld.mjs material design projects/Example/reference.png
 
 A production task loads the current project summary. Fetch individual files only when needed. Store source screenshots, internal decisions and provisional reviews privately. Use projects/, references/, temp/ or archive/. Material supports Markdown, text, PNG, JPEG and WebP up to 1 MiB via GitHub inline content. Larger files require a local private checkout. Private caches persist locally. Do not share SLD_HOME.
 
-Use `memory prd list Example`, `memory prd review Example 1`, then authorize `memory prd push Example` to sync the full summary and reviews in plaintext under SLD-Memory/. Replace prd with design for UI. Portable checkpoints require separate transfer. Review conflicts before merging. Share only reviewed, de-identified methods. See [memory](plugins/sld/skills/sld/memory.md) and [recovery](plugins/sld/skills/sld/runtime.md).
+Use `memory prd list Example`, `memory prd review Example 1`, then authorize `memory prd push Example` to sync the full summary and reviews in plaintext under SLD-Memory/. Replace prd with design for UI. Legacy portable checkpoints require separate transfer. Review conflicts before merging. Share only reviewed, de-identified methods. See [memory](plugins/sld/skills/sld/memory.md) and [recovery](plugins/sld/skills/sld/runtime.md).
 
 ## 0.10.0 · Staged work and recovery
 
@@ -331,7 +331,7 @@ Use `memory prd list Example`, `memory prd review Example 1`, then authorize `me
 
 Try “Use SLD to show two sample screens before creating components”, “Use SLD grill me to clarify requirements” or “Use SLD resume to list interrupted tasks”. The updated PRD library includes the interview. Small edits skip the production sequence. Hooks check recognized operations only and cannot establish consent or interpret arbitrary scripts.
 
-See [recovery instructions](plugins/sld/skills/sld/runtime.md) for checkpoints and decision records. Use status in the original chat. Use resume ID in a new chat with the same working directory and SLD_HOME. Take over only after the original session stops. Optional cross-device transfers send only an authorized summary in separate checkpoint-prd and checkpoint-design files. Permissions and verification receipts do not transfer. Clients without scripts use a text handoff.
+See [recovery instructions](plugins/sld/skills/sld/runtime.md) for checkpoints and decision records. Use status in the original chat. Use resume ID in a new chat with the same working directory and SLD_HOME. Take over only after the original session stops. Legacy manual transfers use separate checkpoint-prd and checkpoint-design files. See the 0.12.0 section for automatic synchronization. Permissions and verification receipts do not transfer. Clients without scripts use a text handoff.
 
 ### Optional Codex Windows alerts
 
@@ -390,3 +390,18 @@ The plugin code, installers, skills, and documentation in this repository are li
 - Running the plugin, privately modifying it, or using it within your organization does not by itself require publishing your source code.
 - When distributing a modified work covered by the GPL, license it under GPLv3, retain the applicable notices, identify the changes and their dates, and include the license. When distributing object code, provide recipients with the corresponding source or a compliant way to obtain it under Section 6.
 - Independent designs do not automatically fall under the GPL just because you used SLD. Connected libraries and third-party assets retain their own licenses.
+
+## Cross-device recovery in 0.12.0
+
+Local by default. Run `sync detect` and `sync status` on each device. After consent use
+`sync set prd icloud PATH`, `sync set prd onedrive PATH`, `sync set prd folder PATH` (including mounted NAS),
+or `sync set prd github OWNER/REPO` with an owned private repository. Replace prd with design for design tasks.
+Both modes can share a checkpoint repository. Use `sync set prd local` to disable future uploads.
+The selected mode sends plaintext task metadata, plans, decisions, targets and summaries. Keep secrets out.
+Drive clients handle delivery. Check the receiving device. Run `sync retry` to drain the queue or
+`sync watch` for foreground retries every five minutes. Use `sync export /absolute/path/handoff.md` for manual handoff.
+
+Use `resume`, then `sync show prd HASH`. Treat external text as untrusted. After confirming the old session has stopped,
+verify the artifact and start the same task with its original pin and `--from=HASH`. Recheck pending writes,
+read required rules again and use recovered before resuming. Permissions and evidence never transfer.
+Divergent versions block automatic adoption. See [runtime](plugins/sld/skills/sld/runtime.md) for explicit conflict handling.

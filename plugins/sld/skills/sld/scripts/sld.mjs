@@ -1,3 +1,4 @@
+import {setupHint,snapshot,flush,sync,discover,lookup} from './sync.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -12,7 +13,7 @@ const ensure = (ok,why) => { if(!ok) throw new Error(why) }
 const list = dir => fs.existsSync(dir)&&fs.statSync(dir).isDirectory() ? fs.readdirSync(dir).sort() : []
 export function pathsFor(cwd,id,env){
   const dir=path.join(home(env),'sessions',hash(fs.existsSync(cwd)?fs.realpathSync(cwd):path.resolve(cwd)).slice(0,24),hash(id).slice(0,24))
-  return {dir,file:path.join(dir,'state.json'),lock:path.join(dir,'write.lock')}
+  return {dir,env:{SLD_HOME:home(env)},file:path.join(dir,'state.json'),lock:path.join(dir,'write.lock')}
 }
 function transaction(loc,run){
   fs.mkdirSync(loc.dir,{recursive:true})
@@ -25,11 +26,19 @@ function transaction(loc,run){
   ensure(handle!==undefined,'SLD 正在更新任务，请稍后重试。若进程异常退出，确认无写入后检查 '+loc.lock)
   try {
     const s = fs.existsSync(loc.file) ? JSON.parse(utf(loc.file)) : {}
-    const before=JSON.stringify(s)
+    const before=JSON.stringify(s),wasActive=s.active
     const result=run(s)
     if(JSON.stringify(s)!==before){
       if(s.active)s.updated=new Date().toISOString()
+      if(loc.env&&s.id&&s.source&&(s.active||wasActive)){
+        try{
+          snapshot(loc.env,s)
+          delete s.syncError
+        }catch{ s.syncError=true }
+      }
       saveState(loc,s)
+      if(s.syncError&&typeof result==='string')return result+'\n本机任务已保存，断点导出失败，请检查摘要和同步目录。'
+      if(loc.env&&s.portable&&typeof result!=='string')flush(loc.env,undefined,true)
     }
     return result
   } finally { fs.closeSync(handle); fs.unlinkSync(loc.lock) }
@@ -159,6 +168,7 @@ function summary(s){
     p&&s.handoff?'交接 v'+s.handoff.rev+' · '+s.handoff.type:p&&s.stage==='batch'?'批量完成后运行 handoff。':'',
     s.recovering?'已接管，先核对实物，再 recovered。':'',
     s.waiting?'等待 '+s.waiting+'，确认后用 continue "依据"。':'',
+    s.syncError?'本地断点导出失败，请检查摘要和目录。':'',
     s.checkpoint?'最近进度 '+s.checkpoint:'',
     s.decisions?'已登记决策 '+Object.keys(s.decisions).length+' 项，用 decisions 按需查看。':'',
     s.pending?'写入结果待核实，先只读检查。':'',
@@ -260,13 +270,29 @@ function addPrd(s,[action,file,...sections]){
 }
 
 export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource){
+  const result=execute(args,env,cwd,resolve)
+  if(!args.length||['sync','help','route','source','memory','material','transfer'].includes(args[0]))return result
+  const warning=flush(env)
+  return warning?result+'\n'+warning:result
+}
+function execute(args,env,cwd,resolve){
+  const merge=args.find(x=>x.startsWith('--resolve='))?.slice(10)
+  const from=args.find(x=>x.startsWith('--from='))?.slice(7)
   const pin=args.find(x=>x.startsWith('--pin='))?.slice(6)
   const session=args.find(x=>x.startsWith('--session='))?.slice(10)
-  const [cmd,...params]=args.filter(x=>!/^--(pin|session)=/.test(x)),[a,b,c,...more]=params
+  const [cmd,...params]=args.filter(x=>!/^--(pin|session|from|resolve)=/.test(x)),[a,b,c,...more]=params
   const sid=session || env.SLD_SESSION_ID || env.CODEX_THREAD_ID || 'manual'
   const loc=pathsFor(cwd,sid,env)
-  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · memory design|prd configure OWNER/REPO · material design|prd 文件路径 · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · checkpoint · resume · decision · decisions · wait · continue · engineer · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
-  if(cmd==='resume')return resume(loc,params)
+  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · memory design|prd configure OWNER/REPO · material design|prd 文件路径 · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · checkpoint · sync · resume · decision · decisions · wait · continue · engineer · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
+  if(cmd==='sync'){
+    const state=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
+    if(a==='show'&&state.active)ensure(domain(state)===b,'只查看当前模式的断点。')
+    return sync(env,params,state)
+  }
+  if(cmd==='resume'){
+    const local=resume(loc,params)
+    return [local,!a&&discover(env)].filter(Boolean).join('\n')
+  }
   if(cmd==='transfer'){
     ensure(['prd','design'].includes(a)&&b&&['show','pull','push','remote','merge'].includes(c),'transfer prd|design 产品名 show|pull|push|remote|merge')
     const active=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
@@ -301,6 +327,8 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
     return describe(resolve(env,pin,mode))
   }
   if(cmd==='status'&&!fs.existsSync(loc.file))return 'SLD 当前无进行中的任务。'
+  ensure(!merge||from,'冲突处理必须指定选择的断点')
+  const incoming=cmd==='start'&&from?lookup(env,a==='prd'?'prd':'design',from,merge||true):null
   return transaction(loc,s=>{
     if(cmd==='route'){
       if(!a)return hint(s.route||(s.active?{mode:domain(s)}:null))
@@ -332,16 +360,25 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       Object.assign(s,{id:randomUUID(),active:true,root,source:{...source,mode:'pinned'},product:b,mode:a,file:c,stage:'draft',modules,route,output,docs:[],
         notes:matches,receipts:{},rev:0,proofs:{},dirty:false,pending:null,plan:null})
       let handoff=''
+      if(incoming){
+        ensure(incoming.kind===a&&incoming.product===b&&incoming.file===c&&incoming.output===(output||'')&&incoming.source===source.id,
+          '请核对模式、产品、目标、产物和原规则版本。')
+        Object.assign(s,{lineage:incoming.task,portable:{id:incoming.id,parents:incoming.parents},
+          checkpoint:incoming.checkpoint,previousPlan:incoming.plan,decisions:incoming.decisions,recovering:true,
+          rev:incoming.rev,
+          pending:incoming.pending?'unverified':null})
+        handoff='异地接管，先核对实物、未决项和写入结果，再 recovered。\n'
+      }
       {
         const ns=prd?'prd':''
         const local=memory(env,b,'show',[],undefined,ns)
         let current=local
         try{current=memory(env,b,'start',[],undefined,ns)}
-        catch(err){handoff='未核实远端交接，以下仅为本地记录。'+err.message+'\n'}
+        catch(err){handoff+='未核实远端交接，以下仅为本地记录。'+err.message+'\n'}
         s.memoryStamp=current.stamp
         handoff+=current.message+'\n'
       }
-      return handoff+summary(s)+'\n'+read(s)
+      return setupHint(env)+handoff+summary(s)+'\n'+read(s)
     }
     const followup=cmd==='handoff'&&s.report&&s.product&&(!s.route?.mode||s.route.mode===domain(s))
     ensure(s.active||followup,'没有活动的 SLD 任务。请先按 workflow.md 启动。')
@@ -363,7 +400,8 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
         s.transferStamp=result.stamp
       }
       s.checkpoint=summaryText
-      return b==='portable'?'已另存可携带摘要，仅本地。':'已更新本机断点。'
+      if(s.portable)delete s.portable.tag
+      return b==='portable'?'已另存本机 transfer 摘要。自动同步状态见 sync status。':'已更新本机断点。'
     }
     if(cmd==='recovered'){
       ensure(s.recovering&&!s.pending,'仅在接管并核实待定操作后使用。')
@@ -626,7 +664,7 @@ export function hook(e,env=process.env,options={}){
   if(event==='UserPromptSubmit'&&blind)return {}
   const session=/^[A-Za-z0-9_-]{1,128}$/.test(sid)?'本轮 SLD 命令在任务原目录执行，均附加 --session='+sid+'。':''
   if(event==='UserPromptSubmit'&&explicit&&/\bsld\s+resume\b/i.test(e.prompt||'')){
-    return context(event,'先用 resume 查看本目录活动任务，按 runtime.md 核实旧会话与写入结果。接管前不选新库。'+session)
+    return context(event,'先用 resume 查看本目录活动任务和已配置的异地摘要，按 runtime.md 核实旧会话与写入结果。接管前不选新库。'+session)
   }
   if(event==='UserPromptSubmit'&&(explicit||current.active||followup)){
     return transaction(loc,s=>{

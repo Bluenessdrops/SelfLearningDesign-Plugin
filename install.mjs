@@ -13,7 +13,7 @@ const read=p=>fs.readFileSync(p,'utf8')
 const plugin=JSON.parse(read(path.join(source,'plugin.json')))
 const marker='.sld-install.json'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
-const docs=['SKILL.md','prd.md','workflow.md','memory.md','runtime.md','scripts/memory.mjs','scripts/source.mjs','scripts/sld.mjs','scripts/router.mjs']
+const docs=['SKILL.md','prd.md','workflow.md','memory.md','runtime.md','scripts/memory.mjs','scripts/source.mjs','scripts/sld.mjs','scripts/router.mjs','scripts/sync.mjs']
 const fail=message=>{throw new Error(message)}
 
 export function destinations(home=os.homedir(),env=process.env){

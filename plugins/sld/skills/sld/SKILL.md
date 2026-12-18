@@ -20,7 +20,7 @@ description: Use SLD for requirements, annotated prototypes, UI design, assets o
 
 ## 私有项目资料与记忆
 
-用户要项目交接、查看历史、阶段复盘或归纳时读[记忆操作](memory.md)。复盘针对已做的工作，视觉评审仍按设计流程。只读咨询不写档，PRD 用 memory prd，设计用 memory design，禁止跨模式读取。跨设备断点通过独立命名的 transfer 存取。
+用户要项目交接、查看历史、阶段复盘或归纳时读[记忆操作](memory.md)。复盘针对已做的工作，视觉评审仍按设计流程。只读咨询不写档，PRD 用 memory prd，设计用 memory design，禁止跨模式读取。配置跨设备恢复、导出接力文件或 SLD resume 先读 [断点同步](runtime.md)，使用 sync 和 resume。旧版 transfer 保留。仅在用户选定同步方式后开启明文自动同步，默认本地。
 
 ## 来源和边界
 
