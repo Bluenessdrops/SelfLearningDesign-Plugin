@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English** · [GPL-3.0-only](LICENSE)
 
-Choose SLD once for requirements, prototypes or production UI in Codex, Antigravity, DeepSeek Harness, Claude Code, Cursor, Gemini CLI and [Doubao](#doubao). [Eight other clients](#skill-installation-for-other-clients) have standalone skills. The [public PRD library](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) and [public design library](https://github.com/Bluenessdrops/SelfLearningDesign) work without a GitHub account.
+Choose SLD once for requirements, prototypes or production UI in Codex, Antigravity, DeepSeek Harness, Claude Code, Cursor, Gemini CLI and [Doubao](#doubao). [Eight other clients](#skill-installation-for-other-clients) have standalone skills. The [public PRD library](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) and [public design library](https://github.com/Bluenessdrops/SelfLearningDesign-Public) work without a GitHub account.
 
 ## Quick start
 

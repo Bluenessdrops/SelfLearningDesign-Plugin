@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [GPL-3.0-only](LICENSE)
 
-用一个 SLD 入口做需求原型或正式 UI。支持 Codex、Antigravity、DeepSeek Harness、Claude Code、Cursor、Gemini CLI 和[豆包](#豆包)，另有 [8 种独立 Skill 安装方式](#其他客户端的-skill-安装)。默认使用[公开 PRD 库](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public)和[公开设计库](https://github.com/Bluenessdrops/SelfLearningDesign)，无需 GitHub 账号。
+用一个 SLD 入口做需求原型或正式 UI。支持 Codex、Antigravity、DeepSeek Harness、Claude Code、Cursor、Gemini CLI 和[豆包](#豆包)，另有 [8 种独立 Skill 安装方式](#其他客户端的-skill-安装)。默认使用[公开 PRD 库](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public)和[公开设计库](https://github.com/Bluenessdrops/SelfLearningDesign-Public)，无需 GitHub 账号。
 
 ## 快速上手
 

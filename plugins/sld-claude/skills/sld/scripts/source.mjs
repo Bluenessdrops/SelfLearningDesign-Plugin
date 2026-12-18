@@ -9,7 +9,7 @@ const read=p=>fs.readFileSync(p,'utf8')
 const sha=/^[a-f0-9]{40}$/
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const validName=/^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9_][a-z0-9_.-]{0,99}$/i
-const publicRepo='Bluenessdrops/SelfLearningDesign'
+const publicRepo='Bluenessdrops/SelfLearningDesign-Public'
 const publicPrd='Bluenessdrops/PRD-VisualizedSkills-Public'
 const publicProfile=Object.freeze({repository:publicRepo})
 const isPublic=p=>p.repository.toLowerCase()===(p.prd?publicPrd:publicRepo).toLowerCase()

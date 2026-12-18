@@ -20,7 +20,7 @@ test('fresh installs only request the public repository and never write a profil
   const {env,root}=fixture(t)
   const seen=[]
   const src=selectSource(env,profile(env),undefined,(_,p)=>{seen.push(p);return {id:'a'.repeat(40)}})
-  assert.deepEqual(seen,[{repository:'Bluenessdrops/SelfLearningDesign'}])
+  assert.deepEqual(seen,[{repository:'Bluenessdrops/SelfLearningDesign-Public'}])
   assert.match(describe(src),/公开库 .*--pin=public:/s)
   assert.deepEqual(fs.readdirSync(root),[])
 })
@@ -93,7 +93,7 @@ test('explicit request blocks early writes, leaving unrelated work alone',t=>{
   assert.deepEqual(run('PreToolUse',draft),{})
   const r=run('UserPromptSubmit',{prompt:'$sld:sld design'})
   assert.match(r.hookSpecificOutput.additionalContext,/source design/)
-  assert.deepEqual(profile(env),{repository:'Bluenessdrops/SelfLearningDesign'})
+  assert.deepEqual(profile(env),{repository:'Bluenessdrops/SelfLearningDesign-Public'})
   for(const tool of [draft,{tool_name:'image_gen__imagegen'}]){
     assert.equal(run('PreToolUse',tool).hookSpecificOutput.permissionDecision,'deny')
   }
