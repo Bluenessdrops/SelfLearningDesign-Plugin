@@ -41,17 +41,44 @@ export function setupHint(env){
   try{
     fs.mkdirSync(root(env),{recursive:true,mode:0o700})
     fs.writeFileSync(p,'1',{flag:'wx',mode:0o600})
-    return '首次使用，简短提示可选 iCloud Drive、OneDrive、GitHub 私有库或其他同步目录。默认仅本机，不阻塞制作。\n'
+    const found=[...new Set(candidates(env).map(c=>providers[c.type]))]
+    return '跨设备恢复（可选）'+(found.length?' · 检测到候选目录 '+found.join('、')+'。':' · 未检测到常见网盘目录。')+
+      '也可选 GitHub 私有库、其他目录或暂不配置。忽略即可继续，仅保存在本机。随时说「SLD 配置同步」。\n'
   }catch{return ''}
 }
+const providers={icloud:'iCloud Drive',onedrive:'OneDrive',gdrive:'Google Drive',dropbox:'Dropbox'}
 function candidates(env){
   const base=env.USERPROFILE||env.HOME||os.homedir()
   const cloud=path.join(base,'Library','CloudStorage')
-  return [...new Set([path.join(base,'iCloudDrive'),path.join(base,'iCloud Drive'),
-    path.join(base,'Library','Mobile Documents','com~apple~CloudDocs'),
-    env.OneDrive,env.OneDriveConsumer,env.OneDriveCommercial,
-    ...[base,cloud].flatMap(dir=>names(dir).filter(n=>/^OneDrive/i.test(n)).map(n=>path.join(dir,n)))
-  ].filter(p=>p&&fs.statSync(p,{throwIfNoEntry:false})?.isDirectory()))]
+  const found=new Map()
+  function add(type,p){
+    if(!p||!path.isAbsolute(p))return
+    try{
+      if(type==='gdrive'){
+        for(const name of ['My Drive','我的云端硬盘','我的雲端硬碟']){
+          const child=path.join(p,name)
+          if(fs.statSync(child,{throwIfNoEntry:false})?.isDirectory()){p=child;break}
+        }
+      }
+      if(fs.statSync(p,{throwIfNoEntry:false})?.isDirectory()){
+        const real=fs.realpathSync(p)
+        found.set(type+'|'+real,{type,path:real})
+      }
+    }catch{} // Unavailable providers must not block a task.
+  }
+  for(const dir of ['iCloudDrive','iCloud Drive','Library/Mobile Documents/com~apple~CloudDocs'])add('icloud',path.join(base,dir))
+  for(const dir of [env.OneDrive,env.OneDriveConsumer,env.OneDriveCommercial])add('onedrive',dir)
+  for(const dir of [base,cloud]){
+    let entries
+    try{entries=fs.readdirSync(dir)}catch{continue}
+    for(const name of entries){
+      const type=/^OneDrive($|[ -])/i.test(name)?'onedrive':
+        /^Google ?Drive($|[ -])/i.test(name)?'gdrive':
+        /^Dropbox($|[ (-])/i.test(name)?'dropbox':null
+      if(type)add(type,path.join(dir,name))
+    }
+  }
+  return [...found.values()]
 }
 function folder(cfg,m,init=false){
   let p=cfg.path
@@ -76,7 +103,12 @@ function configure(env,[m,type,target],api){
     const binding=path.join(home(env),'memory',m==='prd'?'prd-target.json':'target.json')
     cfg.binding=target?verify(target,api):read(binding)
     if(!target)repository(cfg.binding,api)
-  }else if(['icloud','onedrive','folder'].includes(type)){
+  }else if(Object.hasOwn(providers,type)||type==='folder'){
+    if(!target&&type!=='folder'){
+      const matches=candidates(env).filter(c=>c.type===type)
+      check(matches.length===1,matches.length?'多个候选目录，请明确选择路径':'未找到目录，请指定同步目录绝对路径')
+      target=matches[0].path
+    }
     check(target&&path.isAbsolute(target),'请指定已有同步目录的绝对路径')
     cfg.path=fs.realpathSync(target)
     fs.mkdirSync(root(env),{recursive:true,mode:0o700})
@@ -87,7 +119,7 @@ function configure(env,[m,type,target],api){
     }
     check(outside(local,cfg.path)&&outside(cfg.path,local),'同步目录不能与本机状态目录重叠')
     fs.accessSync(folder(cfg,m,true),fs.constants.W_OK)
-  }else check(type==='local','请选择 local、icloud、onedrive、folder 或 github')
+  }else check(type==='local','请选择 local、icloud、onedrive、gdrive、dropbox、folder 或 github')
   if(old.type===type&&old.path===cfg.path&&old.binding?.id===cfg.binding?.id)cfg.key=old.key
   write(file,cfg)
   return m+' · '+type+' · 仅后续变更使用此配置，旧队列不会转发到新目标。'
@@ -287,7 +319,11 @@ export function lookup(env,m,id,take=false,api=github){
   return r
 }
 export function sync(env,[cmd,m,id,target],s,api=github){
-  if(cmd==='detect')return ['local（默认）',...candidates(env),'github · 私有库','folder · 其他同步目录'].join('\n')
+  if(cmd==='skip'){
+    write(path.join(root(env),'offered'),'1')
+    return '已跳过首次提示，现有配置保持不变。'
+  }
+  if(cmd==='detect')return ['local（默认）',...candidates(env).map(c=>c.type+' · '+providers[c.type]+' · '+c.path),'github · 私有库（可选，未检查登录）','folder · 其他同步目录'].join('\n')
   if(cmd==='watch'){
     const timer=setInterval(()=>{const warning=flush(env);if(warning)console.error(warning)},300000)
     process.once('SIGINT',()=>clearInterval(timer))
@@ -305,7 +341,7 @@ export function sync(env,[cmd,m,id,target],s,api=github){
     fs.writeFileSync(m,markdown(r),{flag:'wx',mode:0o600})
     return m
   }
-  check(!cmd||cmd==='status','sync detect|set|status|retry|watch|show|export')
+  check(!cmd||cmd==='status','sync detect|skip|set|status|retry|watch|show|export')
   return modes.map(mode=>{
     const cfg=config(env,mode)
     return [mode,cfg.type,cfg.inherited?'继承':cfg.ambiguous?'目标不一致，仅本地':'',cfg.path||cfg.binding?.repository||'',cfg.type==='local'?'':'待同步 '+pending(queue(env,cfg)).length].join(' ')

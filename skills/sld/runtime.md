@@ -14,13 +14,15 @@
 
 ## 跨设备断点 · 0.12.0
 
-用户可以说「SLD 配置跨设备恢复」「SLD 导出接力文件」「SLD resume」。未选择外部存储时仅保存在本机。首次制作简短说明可选项，不等待配置。用户要求配置时运行 `sync detect` 和 `sync status`，列出可用路径并说明明文同步范围。只有用户明确选定后才执行 `sync set`。在每台设备分别设置，以下以 prd 为例，设计换为 design。
+用户可以说「SLD 配置跨设备恢复」「SLD 导出接力文件」「SLD resume」。未选择外部存储时仅保存在本机。首次制作仅提示一次。忽略或暂不配置时继续本机保存，必要时用 `sync skip` 关闭首次提示，不改已有配置。用户随时可以说「SLD 配置同步」。检测仅检查常见本地目录，不证明已登录或云端送达。用户明确选定后，唯一候选可省略路径；多个候选须选定路径。未识别的挂载盘可指定路径。用户要求配置时运行 `sync detect` 和 `sync status`，列出可用路径并说明明文同步范围。只有用户明确选定后才执行 `sync set`。在每台设备分别设置，以下以 prd 为例，设计换为 design。
 
 | 选择 | 命令 |
 |---|---|
 | 本机 | `sync set prd local` |
 | iCloud Drive | `sync set prd icloud "本机 iCloud Drive 绝对路径"` |
 | OneDrive | `sync set prd onedrive "本机 OneDrive 绝对路径"` |
+| Google Drive | `sync set prd gdrive` |
+| Dropbox | `sync set prd dropbox` |
 | 自定义目录、已挂载 NAS | `sync set prd folder "已有目录绝对路径"` |
 | GitHub 私有仓库 | `sync set prd github OWNER/REPO`，省略仓库时复用本模式的私有记忆库绑定 |
 | 手动交接 | 原会话执行 `sync export "新文件绝对路径.md"`，只把这份文件交给另一设备作为参考 |
