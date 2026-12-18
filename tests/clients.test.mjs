@@ -61,7 +61,7 @@ test('native installer is repeatable, refuses edited content and installs no kno
   assert.throws(()=>install('agy',path.join(root,'plugins')),/未改动/)
   assert.equal(fs.readFileSync(file,'utf8').at(-1),' ')
   const separate=install('dsh-skill',path.join(root,'skills'))
-  assert.deepEqual(fs.readdirSync(separate.target).sort(),['.sld-install.json','LICENSE','SKILL.md','prd.md','scripts','workflow.md'])
+  assert.deepEqual(fs.readdirSync(separate.target).sort(),['.sld-install.json','LICENSE','SKILL.md','memory.md','prd.md','scripts','workflow.md'])
   for(const manifest of [path.join(project,'package.json'),path.join(project,'plugins/sld/plugin.json'),path.join(dir,'plugin.json')]){
     assert.equal(json(manifest).license,'GPL-3.0-only')
   }
@@ -69,7 +69,7 @@ test('native installer is repeatable, refuses edited content and installs no kno
   for(const pkg of [path.join(project,'plugins/sld'),dir,separate.target]){
     assert.equal(fs.readFileSync(path.join(pkg,'LICENSE'),'utf8'),license)
   }
-  assert.deepEqual(fs.readdirSync(path.join(separate.target,'scripts')).sort(),['router.mjs','sld.mjs','source.mjs'])
+  assert.deepEqual(fs.readdirSync(path.join(separate.target,'scripts')).sort(),['memory.mjs','router.mjs','sld.mjs','source.mjs'])
   assert.throws(()=>install('agy',path.join(root,'skills')))
 })
 

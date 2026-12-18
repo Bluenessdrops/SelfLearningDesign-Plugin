@@ -17,7 +17,7 @@ const entry=p=>p.prd?'SKILL.md':'AGENTS.md'
 
 // Only links from the public repository's AGENTS.md. Its own plan takes precedence.
 const publicPlan={
-  products:'设计档案/产品',records:['产品档案.md'],
+  products:'设计档案/产品',records:['产品档案.md','当前交接.md'],
   base:['设计档案/协作偏好.md','设计档案/产品索引.md'],
   packs:{
     concept:['设计规范/UI产品定调指南.md','设计理论/UI美感理论.md'],
@@ -141,6 +141,7 @@ function fetchDocs(dir,url,id,p){
     if(!m)continue
     const [,oid,size,name]=m
     if(!/\.(md|json|csv|png|jpg|jpeg|webp|gif|txt|pdf)$/i.test(name)&&!/(^|\/)LICENSE$/.test(name))continue
+    if(name.startsWith('SLD-Memory/'))continue
     if(name.split('/').some(s=>s.startsWith('.')||['node_modules','hooks','scripts'].includes(s)))continue
     safePath(name)
     assert(!names.has(name.toLowerCase()),'存在重复的文件名。')

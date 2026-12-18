@@ -8,6 +8,8 @@ export function classify(prompt,previous){
   const tail=match?prompt.slice(match.index+match[0].length):prompt
   const forced=match&&/^\s+(prd|design)(?=\s|$|[，。:：,.])/i.exec(tail)
   if(forced)return {mode:forced[1].toLowerCase(),forced:true}
+  if(match&&/^\s+(?:memory|handoff|learn)(?=\s|$)/i.test(tail))return {mode:'design'}
+  if(match&&/^\s+review\s*$/i.test(tail)&&previous!=='prd')return {mode:'design'}
   // Remove excluded deliverables from the classification signals.
   const text=prompt.replace(/(?:不要|不用|无需|别再?|不必|不做|do not|don't|without)\s*(?:再|重新)?(?:制作|整理|设计|画|做|生成|改|出|create|make|draw|write)?\s*(?:一版|新的|the |a )?(?:正式|高保真)?\s*(?:需求板|需求文档|原型图?|需求|设计稿|ui|prd|prototype|wireframe)/gi,'')
   const prd=/需求(?:板|图|文档|说明|原型|设计|评审|逻辑|分析|细化|补全)|图文连线|原型|线框|埋点|业务逻辑|需求|prd\b|prototype|wireframe|requirements?\b/i

@@ -342,6 +342,30 @@ Use SLD to review this settings page against the approved guidelines. List the s
 
 Alternatively, run `node scripts/sld.mjs configure OWNER/REPO` from the plugin’s `skills/sld` directory. If a profile already exists, the command stops to preserve your custom plan.
 
+## Design handoffs and private sync
+
+Version 0.9.0 adds project memory to local script clients. Use one stable product name across devices. Qualify it by team if names overlap. PRD remains separate.
+
+```text
+Design start -> current summary -> verify artifacts -> work and review
+                                      |
+                    new lessons <- handoff -> local copy
+                                                   |
+                                  authorized private sync
+```
+
+Try “Use SLD memory to show the handoff for Example.” Keep the detailed Figma notes with their nodes or record the source revision and preview for H5. If the original surface is unavailable, provide Markdown. Registered edits require a handoff decision before finish. Small changes can record a skip reason. Doubao provides portable text only. There is no background monitoring or automatic takeover.
+
+Memory stays local by default. For sync, install and sign in to [GitHub CLI](https://cli.github.com/) on both devices with access to the same private repository. Replace OWNER/REPO and Example and send this on each client.
+
+```text
+Use SLD to bind OWNER/REPO as my private project memory only. Keep my knowledge sources unchanged. Pull Example and report the handoff and gaps. Do not upload.
+```
+
+After checking the contents, authorize the originating device with “Use SLD to sync the Example summary and all its reviews to the bound private repository.” Starting that design on another configured device pulls automatically. Use separate SLD_HOME directories for unrelated clients. Anyone with repository access can read the history.
+
+From the skill directory, run `node scripts/sld.mjs memory configure OWNER/REPO`. With the same prefix, use `memory show Example`, `memory list Example`, `memory review Example 1`, `memory pull Example` or `memory push Example`. The target is independent of knowledge fallback, even if you choose the same private repository. Each product uses a plaintext `SLD-Memory/<product-hash>.json` on the default branch. Keep credentials out. See [handoff and merge instructions](plugins/sld/skills/sld/memory.md) for conflicts. Local records survive offline, but starting production still requires a verified knowledge version.
+
 ## Optional reading plan
 
 The PRD entry selects guides through `SKILL.md`. A PRD repository can declare mandatory reading in `sld-plan.json` using `base`, `packs.board`, `packs.document` and `packs.review`. The AI can select new Markdown guides with `add doc` without a plugin release. Hooks only verify registered documents and plan entries.
@@ -372,7 +396,7 @@ Section numbers start at 1 and follow Markdown level-two headings (`## `). SLD a
 
 Run `node --test` in the repository root. Tests use temporary directories and simulated events. After editing the shared code, run `node adapters/build.mjs` to sync the Claude and Gemini packages, then `node adapters/build.mjs --check` to detect drift.
 
-Version 0.8.0 adds tests for Doubao personal projects, routing and update protection. Local project recognition was checked with dbx 1.0.4. Upload and signed-in sessions on actual devices remain unverified.
+Version 0.9.0 tests private sync with a simulated GitHub API, including conflicts and lost receipts. Tests also cover Doubao personal projects, routing and update protection. Local project recognition was checked with dbx 1.0.4. Upload and signed-in sessions on actual devices remain unverified.
 
 ## License
 

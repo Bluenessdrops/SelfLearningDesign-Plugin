@@ -12,6 +12,10 @@ function setup(t){
   function library(prd){
     const root=path.join(parent,prd?'prd':'design')
     fs.mkdirSync(path.join(root,'references'),{recursive:true})
+    if(!prd){
+      fs.mkdirSync(path.join(root,'设计规范'))
+      fs.writeFileSync(path.join(root,'设计规范','跨平台项目交接规范.md'),'Design handoff')
+    }
     const key=prd?'SKILL.md':'AGENTS.md'
     fs.writeFileSync(path.join(root,key),'[guide](references/example.md)')
     fs.writeFileSync(path.join(root,'README.md'),'[entry]('+key+')')

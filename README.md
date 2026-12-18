@@ -336,6 +336,30 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 
 也可进入插件的 `skills/sld` 目录运行 `node scripts/sld.mjs configure OWNER/REPO`。配置已存在时，命令会停止，避免覆盖自定义清单。
 
+## 设计交接与私有同步
+
+v0.9.0 在本地脚本客户端增加设计项目记忆。使用稳定的产品名，跨团队重名时加前缀。每个产品一份滚动摘要，详细复盘独立保存。PRD 继续走独立流程。
+
+```text
+设计 start → 同名交接摘要 → 核对当前实物 → 制作和验收
+                                  ↓
+         有新经验才追加复盘 ← 阶段交接 → 更新个人副本
+                                            ↓
+                             用户授权后同步到指定私有库
+```
+
+可直接发送「用 SLD 继续 Example 的正式 UI，先核对交接和实物」或「用 SLD memory 查看 Example 的交接」。Figma 按节点交接，H5 按版本和源码入口交接，载体不可写时提供 Markdown。脚本检查本次已登记改动是否处理交接，小改可以说明原因跳过。插件无法判断复盘结论是否正确。豆包只提供规则及可复制的交接文本，不运行这些本机命令。
+
+默认仅本地。跨设备需要两端安装并登录 [GitHub CLI](https://cli.github.com/)，为同一个私有库授予所需读写权限。在两端各自的 SLD 客户端使用下列提示，将 OWNER/REPO 和 Example 换成自己的值。
+
+```text
+请用 SLD 单独绑定私有项目记忆库 OWNER/REPO，不要更改设计知识源。先只拉取 Example，告诉我当前交接和未验证项，不要上传。
+```
+
+确认允许共享的范围后，在完成工作的一端发送「用 SLD 把 Example 的交接和全部复盘同步到已绑定私有库」。另一端下次启动同名设计任务自动拉取。绑定会对当前 SLD_HOME 生效。不要为不同客户混用存储目录。所有能读该仓库的人均可查看其中的历史记录。
+
+在技能目录下可运行 `node scripts/sld.mjs memory configure OWNER/REPO`。同一命令前缀下用 `memory show Example` 查看本机摘要、`memory list Example` 查看索引、`memory review Example 1` 追溯、`memory pull Example` 拉取、`memory push Example` 上传。私有目标与设计知识源分别配置，可共用同一私有仓库。每个项目写入默认分支的 `SLD-Memory/<产品标识哈希>.json`，内容明文，禁止写入密钥。知识源回退时不会改写同步目标。发生冲突先比较两个版本，按[交接流程](plugins/sld/skills/sld/memory.md)合并。离线保留本机记录，启动设计仍需核实知识库。未提供后台监控和自动接管。
+
 ## 可选的阅读清单
 
 PRD 库按 `SKILL.md` 指引选读，可在库根目录的 `sld-plan.json` 里用 `base`、`packs.board`、`packs.document`、`packs.review` 声明额外必读项。入口新加的 Markdown 方法通过 `add doc` 选读，不要求重新发布插件。钩子只能核实已登记的文档与清单。
@@ -366,7 +390,7 @@ PRD 库按 `SKILL.md` 指引选读，可在库根目录的 `sld-plan.json` 里�
 
 在本仓库根目录运行 `node --test`。自动测试使用临时目录和模拟事件。修改共享代码后执行 `node adapters/build.mjs` 同步 Claude 和 Gemini 文件，再用 `node adapters/build.mjs --check` 检查一致性。
 
-0.8.0 新增豆包个人工程、分流脚本和更新保护测试。用 dbx 1.0.4 核对了本地工程类型，未登录豆包账号上传或进行真机验证。
+0.9.0 用模拟 GitHub 接口验证双端同步、冲突、访问限制和丢失回执。另有豆包个人工程、分流脚本和更新保护测试。用 dbx 1.0.4 核对了本地工程类型，未登录豆包账号上传或进行真机验证。
 
 ## 开源许可
 

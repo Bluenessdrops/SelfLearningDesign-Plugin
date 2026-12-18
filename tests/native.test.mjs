@@ -49,7 +49,7 @@ test('manual skill targets are independent, portable and refuse to overwrite edi
     const {target}=install(client,dirs[client])
     assert.equal(target,path.join(dirs[client],'sld'))
     assert(install(client,dirs[client]).unchanged)
-    assert.deepEqual(fs.readdirSync(target).sort(),['.sld-install.json','LICENSE','SKILL.md','prd.md','scripts','workflow.md'])
+    assert.deepEqual(fs.readdirSync(target).sort(),['.sld-install.json','LICENSE','SKILL.md','memory.md','prd.md','scripts','workflow.md'])
     const entry=path.join(target,'scripts/sld.mjs')
     const {clientEnv}=await import(pathToFileURL(entry))
     assert(clientEnv({}).SLD_HOME.endsWith(path.join('clients',client)))

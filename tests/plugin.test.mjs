@@ -87,7 +87,7 @@ test('no bundled knowledge',()=>{
   assert.deepEqual(list(plugin).sort(),[
     'LICENSE','hooks/hooks.json','hooks/sld.mjs','hooks/antigravity.mjs','plugin.json','skills/sld/SKILL.md',
     'skills/sld/agents/openai.yaml','skills/sld/scripts/sld.mjs',
-    'skills/sld/scripts/source.mjs','skills/sld/scripts/router.mjs','skills/sld/prd.md','skills/sld/workflow.md'
+    'skills/sld/scripts/source.mjs','skills/sld/memory.md','skills/sld/scripts/memory.mjs','skills/sld/scripts/router.mjs','skills/sld/prd.md','skills/sld/workflow.md'
   ].sort())
 })
 

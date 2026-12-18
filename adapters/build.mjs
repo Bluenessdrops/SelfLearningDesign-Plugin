@@ -60,11 +60,12 @@ export function filesFor(client,target){
   const files=new Map()
   function add(name,body){files.set(name,Buffer.from(body))}
   if(!gemini)add('LICENSE',read('LICENSE'))
-  for(const doc of ['SKILL.md','prd.md','workflow.md'])add(prefix+doc,read(base+doc))
+  for(const doc of ['SKILL.md','prd.md','workflow.md','memory.md'])add(prefix+doc,read(base+doc))
   add(prefix+'scripts/sld.mjs',entry(client))
   if(!gemini){
     add(prefix+'scripts/core.mjs',read(base+'scripts/sld.mjs'))
     add(prefix+'scripts/source.mjs',read(base+'scripts/source.mjs'))
+    add(prefix+'scripts/memory.mjs',read(base+'scripts/memory.mjs'))
     add(prefix+'scripts/router.mjs',read(base+'scripts/router.mjs'))
   }
   if(claude||cursor){

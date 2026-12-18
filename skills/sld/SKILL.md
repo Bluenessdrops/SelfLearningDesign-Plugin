@@ -14,6 +14,10 @@ description: Use SLD for requirements, annotated prototypes, UI design, assets o
 3. 一次只用一套专业规则。先做原型再做 UI 时，先结束需求阶段，再运行 `route design`。只传递用户指定的实际需求和产物，不沿用另一库的制作与验收规则。切换活动任务先核对 `status`，完成用 `finish`，用户取消或换任务用 `cancel "依据"`。恢复时沿用原版本。
 4. 运行 `source prd` 读取该目录的 `SKILL.md`，按其指引选读同版资料。制作前只读[需求流程](prd.md)。或运行 `source design` 读取 `AGENTS.md`，首次接手再查存在的 README。制作前只读[设计流程](workflow.md)。讨论和评审只读，不启动制作。制作时原样传递完整 `--pin`，保留所有前缀。
 
+## 设计项目记忆
+
+用户要项目交接、查看历史、阶段复盘或归纳时读[记忆操作](memory.md)。复盘针对已做的工作，视觉评审仍按设计流程。只读咨询不写档，PRD 不加载设计记忆。
+
 ## 来源和边界
 
 - 默认分别连接公开库。用户明确要求配置时才执行 `configure prd OWNER/REPO` 或 `configure design OWNER/REPO`，保留已有配置。设计库回退公开版时说明来源，不能推定私有产品状态。来源受限、无法核实版本或访问失败时停止依赖该资料的操作，禁止借用另一库。

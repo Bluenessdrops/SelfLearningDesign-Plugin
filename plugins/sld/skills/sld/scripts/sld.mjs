@@ -3,6 +3,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash, randomBytes, randomUUID} from 'node:crypto'
 import {resolveSource,describe,home,configure,plan,safePath} from './source.mjs'
+import {memory,configureMemory} from './memory.mjs'
 import {selected,classify,domain,hint} from './router.mjs'
 
 const hash = text => createHash('sha256').update(text).digest('hex')
@@ -38,7 +39,8 @@ function productFiles(root,name){
   const {products,notes:history,records}=plan(root)
   const byName=list(path.join(root,products)).find(n=>n.toLowerCase()===name.toLowerCase())
   const dir=byName ? products+'/'+byName : ''
-  const candidates=dir?records.map(n=>dir+'/'+n).filter(p=>fs.existsSync(path.join(root,p))):[]
+  const files=dir.startsWith('设计档案/产品/')?[...new Set([...records,'当前交接.md'])]:records
+  const candidates=dir?files.map(n=>dir+'/'+n).filter(p=>fs.existsSync(path.join(root,p))):[]
   const notes=list(path.join(root,history)).filter(n=>n.toLowerCase().includes('-'+name.toLowerCase()+'-') && n.endsWith('.md')).map(n=>history+'/'+n)
   return {dir,candidates,notes}
 }
@@ -98,7 +100,7 @@ function missing(s){
   return blocks(s).filter(b=>!s.receipts[b.id])
 }
 function summary(s){
-  if(!s.id || !s.active)return 'SLD 当前无进行中的任务。'+(s.route?hint(s.route):'')
+  if(!s.id || !s.active)return 'SLD 当前无进行中的任务。'+(s.report&&s.mode!=='prd'&&s.route?.mode!=='prd'?'上次交付 '+s.product+'。':'')+(s.route?hint(s.route):'')
   const all=blocks(s),left=all.filter(b=>!s.receipts[b.id])
   const p=s.mode==='prd'?null:productFiles(s.root,s.product)
   const extras=(p?.notes||[]).map((n,i)=>s.notes.includes(n)?'':(i+1)+' '+path.basename(n)).filter(Boolean)
@@ -107,6 +109,7 @@ function summary(s){
     '已返回并确认 '+(all.length-left.length)+'/'+all.length+' 段。'+(left.length?'下一篇 '+left[0].file+'，运行 read。':''),
     s.notes.length?'已选复盘 '+s.notes.map(n=>path.basename(n)).join(' / '):'',
     s.plan?'依据与检查 '+s.plan.join(' / ').slice(0,900):'待记录依据与检查。',
+    p&&s.handoff?'交接 v'+s.handoff.rev+' · '+s.handoff.type:p&&s.stage==='batch'?'批量完成后运行 handoff。':'',
     s.pending?'写入结果待核实，先只读检查。':'',
     s.sample?'代表稿已核对。'+(s.stage==='sample'?'等待授权时可正常停下。':''):'',
     '本版证据 '+(Object.keys(s.proofs).join('、')||'尚无'),
@@ -147,6 +150,7 @@ function ready(s,finishing=false){
   ensure(!s.pending,'上次写入结果待核对。先查现状，再用 reconcile 登记。')
 }
 function mark(s,msg,turn){
+  delete s.handoff
   s.rev++
   if(s.stage==='sample')s.stage='draft'
   s.proofs={}
@@ -209,7 +213,14 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
   const [cmd,...params]=args.filter(x=>!/^--(pin|session)=/.test(x)),[a,b,c,...more]=params
   const sid=session || env.SLD_SESSION_ID || env.CODEX_THREAD_ID || 'manual'
   const loc=pathsFor(cwd,sid,env)
-  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · configure [prd|design] OWNER/REPO · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
+  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · configure [prd|design] OWNER/REPO · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
+  if(cmd==='memory'){
+    const active=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
+    ensure(active.route?.mode!=='prd'&&!(active.active&&active.mode==='prd'),'PRD 任务不读取设计交接。')
+    if(a==='configure')return configureMemory(env,b)
+    ensure(['show','pull','remote','merge','push','list','review'].includes(a),'memory show|list|review|pull|remote|merge|push 产品名 [参数] 或 memory configure OWNER/REPO')
+    return memory(env,b,a,params.slice(2)).message
+  }
   if(cmd==='configure'){
     if(params.length===2&&['prd','design'].includes(a))return configure(env,b,a)
     ensure(params.length===1,'请指定一个 OWNER/REPO。')
@@ -253,13 +264,46 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       for(const k of Object.keys(s))delete s[k]
       Object.assign(s,{id:randomUUID(),active:true,root,source:{...source,mode:'pinned'},product:b,mode:a,file:c,stage:'draft',modules,route,output,docs:[],
         notes:matches,receipts:{},rev:0,proofs:{},dirty:false,pending:null,plan:null})
-      return summary(s)+'\n'+read(s)
+      let handoff=''
+      if(!prd){
+        const local=memory(env,b)
+        let current=local
+        try{current=memory(env,b,'start')}
+        catch(err){handoff='未核实远端交接，以下仅为本地记录。'+err.message+'\n'}
+        s.memoryStamp=current.stamp
+        handoff+=current.message+'\n'
+      }
+      return handoff+summary(s)+'\n'+read(s)
     }
-    ensure(s.active,'没有活动的 SLD 任务。请先按 workflow.md 启动。')
+    const followup=cmd==='handoff'&&s.report&&s.product&&s.mode!=='prd'&&s.route?.mode!=='prd'
+    ensure(s.active||followup,'没有活动的 SLD 任务。请先按 workflow.md 启动。')
     if(cmd==='cancel'){
       ensure(info(params),'请说明用户取消或切换任务的依据。')
       s.active=false;s.cancelled=info(params)
       return '已停止跟踪。画布未回退，本次未验收。'
+    }
+    if(cmd==='handoff'){
+      ensure(s.mode!=='prd','PRD 不使用设计交接。')
+      if(!s.active)ensure(a==='refresh'||s.refreshed,'已结束的任务先用 handoff refresh 核对上次交接。')
+      if(a==='refresh'){
+        const current=memory(env,s.product)
+        s.memoryStamp=current.stamp
+        delete s.handoff
+        s.refreshed=true
+        return '产品 '+s.product+'\n'+current.message+'\n合并仍有效的决定和未完成事项后再保存。'
+      }
+      if(a==='skip'){
+        ensure(b?.trim(),'请说明小改或无法保存的原因。')
+        s.handoff={rev:s.rev,type:'未保存',why:b}
+        return '交接未保存。'+b
+      }
+      ensure(!s.pending,'写入结果待核实，先查实物。')
+      ensure(a?.trim()&&b?.trim()&&params.length===2,'handoff "交接摘要" "复盘或入口，无新增填 -"')
+      const result=memory(env,s.product,'save',[s.memoryStamp,a,b])
+      delete s.refreshed
+      s.memoryStamp=result.stamp
+      s.handoff={rev:s.rev,type:b==='-'?'已保存，无新增经验':'已保存，含复盘',stamp:result.stamp}
+      return result.message
     }
     if(cmd==='read')return read(s,a)
     if(cmd==='add'){
@@ -314,11 +358,13 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       if(a==='通过')verified(s,true)
       if(a==='不适用')ensure(!s.rev,'已有修改，缺证据请写未验证。')
       if(s.pending)ensure(a==='未验证','写入结果仍不确定，只能标记未验证。')
+      if(s.mode!=='prd'&&s.rev&&!s.handoff)
+        throw new Error('请先 handoff "当前交接" "复盘或 -"，小改或无法保存时 handoff skip "原因"。')
       s.report={rev:s.rev,status:a,detail:info(params.slice(1))}
       s.active=false;s.dirty=false
       if(s.route?.next&&s.route.mode===domain(s))s.route={mode:s.route.next}
       else if(s.route?.mode===domain(s))s.route={mode:domain(s)}
-      return '本次记录为'+a+'。'+s.report.detail+'。已停止跟踪，工作记录保存在 '+loc.file
+      return '本次记录为'+a+'。'+s.report.detail+'。已停止跟踪，工作记录保存在 '+loc.file+(s.handoff?'。交接 '+s.handoff.type+'，同步状态另查 memory show。':'')
     }else throw new Error('未知操作。请运行 help。')
     return summary(s)
   })
