@@ -8,7 +8,8 @@ export function classify(prompt,previous){
   const tail=match?prompt.slice(match.index+match[0].length):prompt
   const forced=match&&/^\s+(prd|design)(?=\s|$|[，。:：,.])/i.exec(tail)
   if(forced)return {mode:forced[1].toLowerCase(),forced:true}
-  if(match&&/^\s+(?:memory|handoff|learn)(?=\s|$)/i.test(tail))return {mode:'design'}
+  const area=match&&/^\s+(?:memory|material|transfer|handoff|learn)(?:\s+(prd|design)\b)?(?=\s|$)/i.exec(tail)
+  if(area)return {mode:area[1]?.toLowerCase()||(previous==='prd'?'prd':'design')}
   if(match&&/^\s+review\s*$/i.test(tail)&&previous!=='prd')return {mode:'design'}
   if(match&&/^\s+(?:grill[ -]?me|需求深度问询)(?:\s|$)/i.test(tail))return {mode:'prd'}
   // Remove excluded deliverables from the classification signals.

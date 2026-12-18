@@ -292,7 +292,7 @@ Restart or refresh skills, select `sld` and ask to use SLD. Different interfaces
 
 ## Verify the installation
 
-On Doubao, test the examples above and ask for bundled versions. The connection checks and custom repository settings below apply to other local clients.
+On Doubao, test the examples above and ask for bundled versions. The connection checks and private workspace bindings below apply to other local clients.
 
 Start a new chat, select the skill as shown in the table, and paste this prompt.
 
@@ -302,69 +302,22 @@ Check whether the SLD session argument was supplied. Keep document contents
 private. Do not generate images or edit any designs.
 ```
 
-A fresh installation should show the public library name and commit. If you configured your own repository, check which source SLD selected. Reading a document verifies connectivity. Automatic checks also require loaded hooks, permission to execute them, and matching tool names. Without hooks, follow the [PRD workflow](plugins/sld/skills/sld/prd.md) or [design workflow](plugins/sld/skills/sld/workflow.md).
+Verify the public repository and commit for each mode. Test hook interception separately.
 
-## How SLD selects a library
+## Public rules and optional private workspaces · 0.11.0
 
-**Requirements and prototypes** use [PRD-VisualizedSkills-Public](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) anonymously by default. A custom PRD source must be accessible or the workflow stops. PRD commits use a separate `prd:` prefix and cannot be used for design.
+Each new task uses the public design or PRD library. Existing tasks retain their snapshots. Legacy profile.json and prd.json files stay on disk but no longer select rules. A previous memory binding applies only to design. Review existing records before migrating. Private workspaces require an authenticated GitHub CLI and separate bindings per client and mode. Use two different repositories you own. Review their access lists.
 
-**Production UI** follows the design source rules below.
-
-| At the start of a new task | What SLD does |
-| --- | --- |
-| No local profile | Reads the public library directly without probing other repositories |
-| Configured repository is accessible | Uses that repository and its reading plan |
-| Git reports failed authentication, access denied, or a repository it cannot see | Announces the switch to the public library, uses its reading plan, and preserves your configuration |
-| Network failure, invalid reading plan, unavailable pinned commit, or inaccessible public library | Stops and reports the problem |
-
-The public library has a separate snapshot and reading plan. When using it, base project decisions only on public evidence. To require your configured repository, set `"publicFallback": false` in your personal `profile.json`.
-
-## Connect your own repository (optional)
-
-For requirements, select SLD and replace `OWNER/REPO` below. Put a nonempty `SKILL.md` at the root of the default branch with relative links to your guides.
-
-```text
-Use SLD to configure OWNER/REPO as my PRD library. Check only that connection and preserve my design settings.
+```sh
+node scripts/sld.mjs memory design configure OWNER/DESIGN-WORKSPACE
+node scripts/sld.mjs memory prd configure OWNER/PRD-WORKSPACE
+node scripts/sld.mjs memory prd show Example
+node scripts/sld.mjs material design projects/Example/reference.png
 ```
 
-Alternatively, run `node scripts/sld.mjs configure prd OWNER/REPO` in the skill directory. SLD preserves existing settings in the separate local `prd.json`. Update the repository you use for PRD rules. Private and public copies do not sync automatically.
+A production task loads the current project summary. Fetch individual files only when needed. Store source screenshots, internal decisions and provisional reviews privately. Use projects/, references/, temp/ or archive/. Material supports Markdown, text, PNG, JPEG and WebP up to 1 MiB via GitHub inline content. Larger files require a local private checkout. Private caches persist locally. Do not share SLD_HOME.
 
-**Connect your design library**
-
-1. Choose a trusted GitHub repository you can read. Put a nonempty `AGENTS.md` at the root of its default branch with design principles and links to relevant documents.
-2. Confirm that local Git can read it over HTTPS. Use your own Git credential manager for private access. Keep tokens out of chat, repository names, and plugin files.
-3. Select SLD and send the first prompt below with your repository in place of `OWNER/REPO`. Once connected, try the second prompt.
-
-```text
-Use SLD to configure OWNER/REPO as my library. Check its version and confirm the connection.
-Use SLD to review this settings page against the approved guidelines. List the supporting evidence first.
-```
-
-Alternatively, run `node scripts/sld.mjs configure OWNER/REPO` from the plugin’s `skills/sld` directory. If a profile already exists, the command stops to preserve your custom plan.
-
-## Design handoffs and private sync
-
-Version 0.9.0 adds project memory to local script clients. Use one stable product name across devices. Qualify it by team if names overlap. PRD remains separate.
-
-```text
-Design start -> current summary -> verify artifacts -> work and review
-                                      |
-                    new lessons <- handoff -> local copy
-                                                   |
-                                  authorized private sync
-```
-
-Try “Use SLD memory to show the handoff for Example.” Keep the detailed Figma notes with their nodes or record the source revision and preview for H5. If the original surface is unavailable, provide Markdown. Registered edits require a handoff decision before finish. Small changes can record a skip reason. Doubao provides portable text only. For optional Windows alerts and supervised takeover see below.
-
-Memory stays local by default. For sync, install and sign in to [GitHub CLI](https://cli.github.com/) on both devices with access to the same private repository. Replace OWNER/REPO and Example and send this on each client.
-
-```text
-Use SLD to bind OWNER/REPO as my private project memory only. Keep my knowledge sources unchanged. Pull Example and report the handoff and gaps. Do not upload.
-```
-
-After checking the contents, authorize the originating device with “Use SLD to sync the Example summary and all its reviews to the bound private repository.” Starting that design on another configured device pulls automatically. Use separate SLD_HOME directories for unrelated clients. Anyone with repository access can read the history.
-
-From the skill directory, run `node scripts/sld.mjs memory configure OWNER/REPO`. With the same prefix, use `memory show Example`, `memory list Example`, `memory review Example 1`, `memory pull Example` or `memory push Example`. The target is independent of knowledge fallback, even if you choose the same private repository. Each product uses a plaintext `SLD-Memory/<product-hash>.json` on the default branch. Keep credentials out. See [handoff and merge instructions](plugins/sld/skills/sld/memory.md) for conflicts. Local records survive offline, but starting production still requires a verified knowledge version.
+Use `memory prd list Example`, `memory prd review Example 1`, then authorize `memory prd push Example` to sync the full summary and reviews in plaintext under SLD-Memory/. Replace prd with design for UI. Portable checkpoints require separate transfer. Review conflicts before merging. Share only reviewed, de-identified methods. See [memory](plugins/sld/skills/sld/memory.md) and [recovery](plugins/sld/skills/sld/runtime.md).
 
 ## 0.10.0 · Staged work and recovery
 
@@ -376,7 +329,7 @@ From the skill directory, run `node scripts/sld.mjs memory configure OWNER/REPO`
         -> local checkpoint -> confirm the old session stopped -> inspect writes
 ```
 
-Try “Use SLD to show two sample screens before creating components”, “Use SLD grill me to clarify requirements” or “Use SLD resume to list interrupted tasks”. The updated PRD library includes the interview. Update custom libraries separately. Small edits skip the production sequence. Hooks check recognized operations only and cannot establish consent or interpret arbitrary scripts.
+Try “Use SLD to show two sample screens before creating components”, “Use SLD grill me to clarify requirements” or “Use SLD resume to list interrupted tasks”. The updated PRD library includes the interview. Small edits skip the production sequence. Hooks check recognized operations only and cannot establish consent or interpret arbitrary scripts.
 
 See [recovery instructions](plugins/sld/skills/sld/runtime.md) for checkpoints and decision records. Use status in the original chat. Use resume ID in a new chat with the same working directory and SLD_HOME. Take over only after the original session stops. Optional cross-device transfers send only an authorized summary in separate checkpoint-prd and checkpoint-design files. Permissions and verification receipts do not transfer. Clients without scripts use a text handoff.
 
@@ -418,8 +371,8 @@ Section numbers start at 1 and follow Markdown level-two headings (`## `). SLD a
 
 ## Updates and privacy
 
-- Outside Doubao, each new task checks the default branch again. When access returns, SLD prefers your configured repository. Active tasks keep the same source and commit. Plugin and library updates are independent.
-- Local data lives in `%USERPROFILE%\Documents\Codex\SLD-User` on Windows and `~/.local/share/selflearningdesign` elsewhere. Set `SLD_HOME` to an absolute path to use another personal directory. The optional `plan` field in `profile.json` takes precedence over the repository plan.
+- Outside Doubao, each new task checks the default branch again. Active tasks keep the same source and commit. Plugin and library updates are independent.
+- Local data lives in `%USERPROFILE%\Documents\Codex\SLD-User` on Windows and `~/.local/share/selflearningdesign` elsewhere. Set `SLD_HOME` to an absolute path to use another personal directory.
 - New adapters default to `clients/<installer-argument>` under that directory. Claude uses `claude` and Gemini CLI uses `gemini`. To reuse an approved source, configure it in the new client or explicitly set that process’s `SLD_HOME` to an existing profile directory. A system-wide override affects multiple clients.
 - Your machine retains shallow Git objects, document snapshots, and task records. Keep this directory out of shared projects, public repositories, and installation packages. Revoking GitHub access does not erase downloaded copies. Document excerpts enter the current AI conversation. Use only approved clients and grant access only to trusted people.
 - Hooks cover recognized Figma, FigJam, and image generation calls. Read-only detection uses heuristics. It cannot constrain arbitrary scripts or prove the model understood each rule. Check results manually if tool names change or hooks are disabled or time out.

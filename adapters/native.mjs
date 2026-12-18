@@ -101,7 +101,7 @@ export function dispatch(e,env=process.env){
   return output(event,kind,result,session)
 }
 
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+if(process.argv[1]&&fs.realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
   let input
   try{
     input=JSON.parse(fs.readFileSync(0,'utf8').replace(/^\uFEFF/,''))

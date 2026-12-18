@@ -41,14 +41,10 @@ export function home(env){
 }
 export function profile(env,mode='design'){
   assert(['design','prd'].includes(mode),'请选择 prd 或 design。')
-  const file=path.join(home(env),mode==='prd'?'prd.json':'profile.json')
-  if(!fs.existsSync(file))return mode==='prd'?{repository:publicPrd,prd:true}:publicProfile
-  const p=JSON.parse(read(file))
-  assert(typeof p.repository==='string'&&validName.test(p.repository),'知识库配置无效。请用 OWNER/REPO 格式，不要提供凭据。')
-  if(mode==='prd')return {repository:p.repository,prd:true}
-  assert(!p.prd,'设计配置不能使用 PRD 模式。')
-  return p
+  // Legacy profiles can name private repositories. Never use them as rule sources.
+  return mode==='prd'?{repository:publicPrd,prd:true}:publicProfile
 }
+
 function mkdir(p){ fs.mkdirSync(p,{recursive:true,mode:0o700}) }
 function storage(env,p){
   // A change to the selected source or the private reading plan creates a new cache namespace.
@@ -58,16 +54,9 @@ function storage(env,p){
 export function configure(env,repository,mode='design'){
   assert(['design','prd'].includes(mode),'请选择 prd 或 design。')
   assert(typeof repository==='string'&&validName.test(repository),'请提供 GitHub 的 OWNER/REPO，不能填写 URL 或访问令牌。')
-  const dir=home(env)
-  mkdir(dir)
-  const file=path.join(dir,mode==='prd'?'prd.json':'profile.json')
-  assert(!fs.existsSync(file),'已有配置。修改前请先核实 '+file+'。')
-  const p={repository}
-  const checked=selectSource(env,mode==='prd'?{...p,prd:true}:p)
-  if(checked.fallback)return '指定仓库无法访问，未保存配置。\n'+describe(checked)
-  fs.writeFileSync(file,JSON.stringify(p,null,2)+'\n',{flag:'wx',mode:0o600})
-  return describe(checked)
+  throw new Error('已有配置文件保留。正式规则固定使用公开库，绑定私有资料请用 memory '+mode+' configure OWNER/REPO。')
 }
+
 export function accessDenied(message){
   return /authentication failed|repository not found|unable to get password from user|could not read (username|password).*terminal prompts disabled|requested URL returned error: (401|403|404)\b|access denied|permission to .* denied/i.test(message)
 }
@@ -185,26 +174,16 @@ function refresh(env,p,pin){
     return {...snapshot(dir,id,p),mode:pin?'pinned':'online'}
   }finally{fs.closeSync(fd);fs.unlinkSync(lock)}
 }
-// A public pin must remain public even when access to the configured source returns.
+// Reconstruct the rule profile so even a legacy caller cannot inject a
+// private repository or its reading plan into a new task.
 export function selectSource(env,p,pin,load=refresh){
-  if(p.prd){
+  const rules=profile(env,p.prd?'prd':'design')
+  if(rules.prd){
     assert(pin===undefined||/^prd:[a-f0-9]{40}$/.test(pin),'PRD 任务需要本库的 --pin=prd:版本。')
-    return {...load(env,p,pin?.slice(4)),prd:true,public:isPublic(p)}
+    return {...load(env,rules,pin?.slice(4)),prd:true,public:true}
   }
-  const forced=pin?.startsWith('public:')
-  const id=forced?pin.slice(7):pin
-  assert(id===undefined||sha.test(id),'无效版本。')
-  const configured=!isPublic(p)
-  assert(!(forced&&configured&&p.publicFallback===false),'当前配置只允许使用本机配置库。请重新核实来源。')
-  if(forced||!configured){
-    const selected=forced&&configured?publicProfile:p
-    return {...load(env,selected,id),public:true,fallback:configured}
-  }
-  try{return load(env,p,id)}
-  catch(error){
-    if(id||error.code!=='SLD_ACCESS'||p.publicFallback===false)throw error
-    return {...load(env,publicProfile),public:true,fallback:true}
-  }
+  assert(pin===undefined||/^public:[a-f0-9]{40}$/.test(pin),'无效版本。请从公开设计库重新取得 --pin=public:版本。')
+  return {...load(env,rules,pin?.slice(7)),public:true}
 }
 export function resolveSource(env,pin,mode='design'){return selectSource(env,profile(env,mode),pin)}
 export function describe(src){

@@ -25,49 +25,29 @@ test('fresh installs only request the public repository and never write a profil
   assert.deepEqual(fs.readdirSync(root),[])
 })
 
-test('access failure discards the configured plan and stays public for the whole task',t=>{
+test('legacy profiles never probe private repositories or bring in a private plan',t=>{
   const {env}=fixture(t)
-  const configured={repository:'example/team',plan:{base:['team-only.md']}}
   const id='a'.repeat(40)
-  const denied=Object.assign(new Error('denied'),{code:'SLD_ACCESS'})
-  const seen=[]
-  const src=selectSource(env,configured,undefined,(_,p)=>{
-    seen.push(p)
-    if(p===configured)throw denied
-    return {id,root:'public-snapshot'}
-  })
-  assert.deepEqual(seen,[configured,{repository:'Bluenessdrops/SelfLearningDesign'}])
-  assert.equal(src.fallback,true)
-  const text=describe(src)
-  assert(!text.includes('example/team'))
-  const pin=text.split('--pin=')[1]
-  const resumed=selectSource(env,configured,pin,(_,p,commit)=>{
-    assert.deepEqual(p,{repository:'Bluenessdrops/SelfLearningDesign'})
-    assert.equal(commit,id)
-    return {id}
-  })
-  assert(resumed.public)
-  const fresh=selectSource(env,configured,undefined,(_,p)=>{
-    assert.equal(p,configured)
-    return {id}
-  })
-  assert(!fresh.public)
+  for(const mode of ['design','prd']){
+    const legacy={repository:'example/team',prd:mode==='prd',plan:{base:['internal.md']}}
+    const seen=[]
+    const load=(_,p,commit)=>{seen.push([p,commit]);return {id}}
+    const src=selectSource(env,legacy,undefined,load)
+    const pin=describe(src).split('--pin=')[1]
+    assert(selectSource(env,legacy,pin,load).public)
+    assert.deepEqual(seen,[[profile(env,mode),undefined],[profile(env,mode),id]])
+  }
 })
 
-test('locked sources, explicit opt-out and unrelated failures cannot switch',()=>{
+test('public source failures never switch to private rules',()=>{
   const p={repository:'example/team'}
-  for(const [config,pin,code] of [
-    [p,'b'.repeat(40),'SLD_ACCESS'],[{...p,publicFallback:false},undefined,'SLD_ACCESS'],
-    [p,undefined,'ENETUNREACH'],[p,undefined,'BAD_PLAN'],
-    [{repository:'Bluenessdrops/SelfLearningDesign'},undefined,'SLD_ACCESS']
-  ]){
+  for(const code of ['SLD_ACCESS','ENETUNREACH','BAD_PLAN']){
     const error=Object.assign(new Error('test'),{code})
     let calls=0
-    assert.throws(()=>selectSource({},config,pin,()=>{calls++;throw error}),e=>e===error)
+    assert.throws(()=>selectSource({},p,undefined,()=>{calls++;throw error}),e=>e===error)
     assert.equal(calls,1)
   }
-  assert.throws(()=>selectSource({},p,'public:bad'),/无效版本/)
-  assert.throws(()=>selectSource({},{...p,publicFallback:false},'public:'+'b'.repeat(40)),/只允许/)
+  for(const pin of ['public:bad','b'.repeat(40)])assert.throws(()=>selectSource({},p,pin),/无效版本/)
   assert(accessDenied('fatal: unable to get password from user'))
   assert(accessDenied("fatal: could not read Username for 'https://github.com': terminal prompts disabled"))
   assert(accessDenied('remote: Repository not found.'))
@@ -113,7 +93,7 @@ test('explicit request blocks early writes, leaving unrelated work alone',t=>{
   assert.deepEqual(run('PreToolUse',draft),{})
   const r=run('UserPromptSubmit',{prompt:'$sld:sld design'})
   assert.match(r.hookSpecificOutput.additionalContext,/source design/)
-  assert.throws(()=>cli(['source','design','--session=demo'],env,root),/配置无效/)
+  assert.deepEqual(profile(env),{repository:'Bluenessdrops/SelfLearningDesign'})
   for(const tool of [draft,{tool_name:'image_gen__imagegen'}]){
     assert.equal(run('PreToolUse',tool).hookSpecificOutput.permissionDecision,'deny')
   }

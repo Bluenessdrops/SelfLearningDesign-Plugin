@@ -288,7 +288,7 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 
 ## 检查是否装好
 
-豆包请用上面的示例核对两种模式，询问随包来源和版本。下面的连接检查与自选仓库配置适用于其他本地客户端。
+豆包请用上面的示例核对两种模式，询问随包来源和版本。下面的连接检查与私有资料绑定适用于其他本地客户端。
 
 开一个新会话，选择上表的技能，粘贴这句。
 
@@ -296,69 +296,26 @@ node SelfLearningDesign-Plugin/install.mjs copilot
 请用 SLD 只做连接检查。告诉我实际资料来源和提交版本。检查是否收到本次 SLD 的会话参数。不要展示文档原文，不要生成图片或修改设计。
 ```
 
-首次使用应显示公开库名与提交号。已配置自选仓库的用户会看到实际选中的来源。能读取资料只说明连接正常。自动检查还需钩子已加载、具备执行权限并匹配工具名。没有钩子时按[需求流程](plugins/sld/skills/sld/prd.md)或[设计流程](plugins/sld/skills/sld/workflow.md)手动记录。
+核对两个公开库的提交。能读取规则只说明连接正常，工具拦截需单独测试。
 
-## 知识库选择
+## 公开规则与可选私有工作区 · 0.11.0
 
-**需求与原型** 默认匿名读取 [PRD-VisualizedSkills-Public](https://github.com/Bluenessdrops/PRD-VisualizedSkills-Public) 的 `SKILL.md`。如果指定自己的 PRD 库，只读该库。访问失败会停止。PRD 任务用 `prd:` 标记版本，不能混用设计版本。
+普通用户无需配置。新任务按交付物从公开设计库或公开 PRD 库读取正式规则。已有任务沿用原快照。旧 profile.json 和 prd.json 原样保留，不再选择规则或作为写入授权。旧 memory 绑定只供设计使用。已有绑定不会被覆盖。旧 PRD 断点如在旧库中，先核对并单独迁移，不能直接改投其他库。
 
-**正式 UI** 沿用下表的设计库选择规则。
+开发者在每台设备上使用自己的 GitHub CLI 登录，先核对仓库访问名单，再在技能目录分别绑定两个本人拥有的私有库。把下列占位符替换为实际值。豆包只使用公开快照。
 
-| 新任务开始时 | 本次使用的资料 |
-| --- | --- |
-| 没有本机配置 | 直接使用公开库，不尝试其他仓库 |
-| 已配置且有权读取 | 优先使用已配置仓库及其清单 |
-| Git 报告认证失败、拒绝访问或仓库不可见 | 提示切换，使用公开库和公开选读清单，保留原配置 |
-| 网络异常、清单错误、版本锁定失败或公开库不可用 | 停止并报告问题 |
-
-公开库有独立的资料快照和选读清单。使用公开库时，只能依据公开资料判断项目情况。若须严格限定本机配置库，可在个人 `profile.json` 中设置 `"publicFallback": false`。
-
-## 连接自己的仓库（可选）
-
-在客户端选择 SLD，将下面一行中的 `OWNER/REPO` 换成自己的需求库。仓库默认分支根目录需要非空的 `SKILL.md`，用相对链接组织专业指南。
-
-```text
-请用 SLD 配置我的 PRD 库 OWNER/REPO，只检查需求库连接，保留设计设置。
+```sh
+node scripts/sld.mjs memory design configure OWNER/DESIGN-WORKSPACE
+node scripts/sld.mjs memory prd configure OWNER/PRD-WORKSPACE
+node scripts/sld.mjs memory prd show Example
+node scripts/sld.mjs material design projects/Example/reference.png
 ```
 
-也可在技能目录运行 `node scripts/sld.mjs configure prd OWNER/REPO`。配置保存在本地 `prd.json`，已有设置不会被覆盖。只改 PRD 规则时，更新你实际使用的仓库即可。私有库和公开库独立维护，互不自动同步。
+制作时按模式和项目标识拉取交接摘要。复盘正文按需展开。原图、内部需求、观察和未验证经验留在私有库的 projects/、references/、temp/ 或 archive/。material 按明确路径单独取文件，支持 GitHub 可内联的 Markdown、TXT、PNG、JPEG、WebP，最大 1 MiB。大文件从授权的私有工作副本读取。缓存保留在个人 SLD_HOME，不与他人共用。
 
-**连接自己的设计库**
+用 `memory prd list Example` 和 `memory prd review Example 1` 核对内容。经授权后 `memory prd push Example` 同步整个摘要和复盘至私有库 SLD-Memory/，以明文存储。设计把 prd 换成 design。断点另用 transfer 同步。冲突先比较再合并。参见[记忆操作](plugins/sld/skills/sld/memory.md)和[任务恢复](plugins/sld/skills/sld/runtime.md)。
 
-1. 准备一个自己有权访问的 GitHub 仓库。默认分支的根目录至少包含一份非空的 `AGENTS.md`，写清设计原则与资料入口。只连接你信任的资料源。
-2. 确认本机 Git 能通过 HTTPS 读取该仓库。私有仓库使用自己的 Git 凭据管理器。不要把令牌写进聊天、仓库名或插件文件。
-3. 在客户端选中 SLD，发送下面的第一句话，把 `OWNER/REPO` 换成自己的仓库名。连接成功后可以发送第二句。
-
-```text
-请用 SLD 帮我配置知识库 OWNER/REPO，核实版本后告诉我是否连通。
-请用 SLD 按已确认的设计规范评审这张设置页，先列出判断依据。
-```
-
-也可进入插件的 `skills/sld` 目录运行 `node scripts/sld.mjs configure OWNER/REPO`。配置已存在时，命令会停止，避免覆盖自定义清单。
-
-## 设计交接与私有同步
-
-v0.9.0 在本地脚本客户端增加设计项目记忆。使用稳定的产品名，跨团队重名时加前缀。每个产品一份滚动摘要，详细复盘独立保存。PRD 继续走独立流程。
-
-```text
-设计 start → 同名交接摘要 → 核对当前实物 → 制作和验收
-                                  ↓
-         有新经验才追加复盘 ← 阶段交接 → 更新个人副本
-                                            ↓
-                             用户授权后同步到指定私有库
-```
-
-可直接发送「用 SLD 继续 Example 的正式 UI，先核对交接和实物」或「用 SLD memory 查看 Example 的交接」。Figma 按节点交接，H5 按版本和源码入口交接，载体不可写时提供 Markdown。脚本检查本次已登记改动是否处理交接，小改可以说明原因跳过。插件无法判断复盘结论是否正确。豆包只提供规则及可复制的交接文本，不运行这些本机命令。
-
-默认仅本地。跨设备需要两端安装并登录 [GitHub CLI](https://cli.github.com/)，为同一个私有库授予所需读写权限。在两端各自的 SLD 客户端使用下列提示，将 OWNER/REPO 和 Example 换成自己的值。
-
-```text
-请用 SLD 单独绑定私有项目记忆库 OWNER/REPO，不要更改设计知识源。先只拉取 Example，告诉我当前交接和未验证项，不要上传。
-```
-
-确认允许共享的范围后，在完成工作的一端发送「用 SLD 把 Example 的交接和全部复盘同步到已绑定私有库」。另一端下次启动同名设计任务自动拉取。绑定会对当前 SLD_HOME 生效。不要为不同客户混用存储目录。所有能读该仓库的人均可查看其中的历史记录。
-
-在技能目录下可运行 `node scripts/sld.mjs memory configure OWNER/REPO`。同一命令前缀下用 `memory show Example` 查看本机摘要、`memory list Example` 查看索引、`memory review Example 1` 追溯、`memory pull Example` 拉取、`memory push Example` 上传。私有目标与设计知识源分别配置，可共用同一私有仓库。每个项目写入默认分支的 `SLD-Memory/<产品标识哈希>.json`，内容明文，禁止写入密钥。知识源回退时不会改写同步目标。发生冲突先比较两个版本，按[交接流程](plugins/sld/skills/sld/memory.md)合并。离线保留本机记录，启动设计仍需核实知识库。可选 Windows 提醒和人工接管见下文。
+归纳时先核实证据，去除项目标识、内部链接、业务数据和图片，仅将可复用方法写成候选。经审查后再单独发布。插件不自动同步私有文件到公开库。
 
 ## 0.10.0 · 分阶段生产与恢复
 
@@ -372,7 +329,7 @@ v0.9.0 在本地脚本客户端增加设计项目记忆。使用稳定的产品�
        本机任务断点 → 核实旧会话停止 → 接管并检查待核写入
 ```
 
-可以直接说「用 SLD 先给我两张代表稿，确认前不要建组件或变量」「用 SLD grill me 梳理新需求」或「用 SLD resume 列出当前目录的中断任务」。只评审时直接给发现。PRD 问询由新版需求库内置，未更新的自定义库需单独补齐。小改直接执行，已有明确授权不重复问。
+可以直接说「用 SLD 先给我两张代表稿，确认前不要建组件或变量」「用 SLD grill me 梳理新需求」或「用 SLD resume 列出当前目录的中断任务」。只评审时直接给发现。PRD 问询由新版需求库内置。小改直接执行，已有明确授权不重复问。
 
 [断点说明](plugins/sld/skills/sld/runtime.md)包括同机接管、等待、决策和异地同步。原会话用 status。新会话在相同工作目录和 SLD_HOME 下用 resume ID 查看，旧任务已停止且用户要求接力后再 takeover。换设备仅按授权同步短摘要，使用独立的 checkpoint-prd 和 checkpoint-design 文件，不复制会话、授权或回执。无脚本的客户端手动交接。已识别的 Figma 操作可拦截，无法覆盖任意脚本、手工操作或判断用户是否真实授权。
 
@@ -414,8 +371,8 @@ PRD 库按 `SKILL.md` 指引选读，可在库根目录的 `sld-plan.json` 里�
 
 ## 更新与隐私
 
-- 除豆包外，每个新任务重新核实默认分支，权限恢复后优先使用本机配置库。进行中的任务锁定已选来源和版本，避免中途混用。插件代码和知识库分别更新。
-- 本地数据默认保存在 Windows 的 `%USERPROFILE%\Documents\Codex\SLD-User` 或其他系统的 `~/.local/share/selflearningdesign`。可将 `SLD_HOME` 指向个人专用的绝对路径。目录里的 `profile.json` 记录仓库名，可选的 `plan` 字段优先于仓库中的阅读清单。
+- 除豆包外，每个新任务重新核实默认分支，读取对应公开规则。进行中的任务锁定已选来源和版本，避免中途混用。插件代码和知识库分别更新。
+- 本地数据默认保存在 Windows 的 `%USERPROFILE%\Documents\Codex\SLD-User` 或其他系统的 `~/.local/share/selflearningdesign`。可将 `SLD_HOME` 指向个人专用的绝对路径。
 - 新适配器的默认目录为以上目录下的 `clients/<客户端参数>`，Claude 使用 `claude`，Gemini CLI 使用 `gemini`。需沿用原资料时，在允许使用资料的客户端单独配置仓库，或明确将该进程的 `SLD_HOME` 指向已有资料目录。系统级设置会影响多个客户端。
 - 本机保留浅层 Git 对象、资料快照和任务记录。不要将这个目录放进共享项目、公共仓库或安装包。撤销 GitHub 权限不会删除已下载的副本。仅授权可信人员。读取的片段会进入当前 AI 会话，请确认资料允许在此环境使用。
 - 钩子覆盖已识别的 Figma、FigJam 和生图工具调用。只读标记采用启发式检查，无法约束任意脚本或证明模型理解了规则。工具名称变化、钩子禁用或超时时，应手动核对结果。

@@ -51,7 +51,7 @@ test('select the requested output, excluding negated outputs and respecting expl
   assert.deepEqual(classify('继续改配色','prd'),{mode:'prd',inherited:true})
 })
 
-test('two anonymous defaults, private PRD denial never connects to design and pins cannot cross',t=>{
+test('two anonymous defaults, legacy PRD settings cannot override public rules and pins cannot cross',t=>{
   const {env}=fixture(t)
   const p=profile(env,'prd'),d=profile(env)
   assert.match(p.repository,/PRD-VisualizedSkills-Public$/)
@@ -60,14 +60,8 @@ test('two anonymous defaults, private PRD denial never connects to design and pi
   fs.writeFileSync(path.join(env.SLD_HOME,'profile.json'),'{}')
   assert.deepEqual(profile(env,'prd'),p)
   fs.writeFileSync(path.join(env.SLD_HOME,'prd.json'),'{"repository":"example/team"}')
-  const custom=profile(env,'prd')
-  let calls=0
-  assert.throws(()=>selectSource(env,custom,undefined,(_,v)=>{
-    assert.equal(v.repository,'example/team')
-    calls++
-    throw Object.assign(new Error('denied'),{code:'SLD_ACCESS'})
-  }),/denied/)
-  assert.equal(calls,1)
+  assert.deepEqual(profile(env,'prd'),p)
+  assert.deepEqual(profile(env),d)
   for(const locked of [id,'public:'+id,'prd:bad'])assert.throws(()=>selectSource(env,p,locked),/PRD/)
   assert.throws(()=>selectSource(env,d,'prd:'+id),/无效版本/)
   assert.throws(()=>cli(['configure','prd','example/new'],env),/已有配置/)

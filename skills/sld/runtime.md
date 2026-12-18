@@ -14,6 +14,6 @@
 
 ## 异地接手
 
-需已明确配置私有目标（见[私有同步](memory.md)）。设计和 PRD 分开。checkpoint "已确认决定、待答编号、实物入口、待核写入及下一步" portable 仅另存一份本机可携带摘要。不同设备沿用相同产品标识和模式。保存前用 transfer prd 产品名 pull 核对已有版本，首次无远端记录可以继续。确认允许上传后才 transfer prd 产品名 push。设计将 prd 换成 design。show、remote、merge 与 memory 同义。另一设备用 pull 读取，核实旧会话已停，再新建同模式任务、核对版本与实物。只同步显式摘要，不迁移执行权、工具权限或验收回执。
+需已明确配置私有目标（见[私有同步](memory.md)）。设计和 PRD 分开。先分别用 memory design configure 或 memory prd configure 绑定对应私有库，旧单库配置不能代替 PRD 绑定。checkpoint "已确认决定、待答编号、实物入口、待核写入及下一步" portable 仅另存一份本机可携带摘要。不同设备沿用相同产品标识和模式。保存前用 transfer prd 产品名 pull 核对已有版本，首次无远端记录可以继续。确认允许上传后才 transfer prd 产品名 push。设计将 prd 换成 design。show、remote、merge 与 memory 同义。另一设备用 pull 读取，核实旧会话已停，再新建同模式任务、核对版本与实物。只同步显式摘要，不迁移执行权、工具权限或验收回执。
 
 Codex Windows 的可选提醒由插件 hooks/monitor.mjs 单独启用。提醒只供核查，不能判断网络根因。其他客户端无此后台监控。

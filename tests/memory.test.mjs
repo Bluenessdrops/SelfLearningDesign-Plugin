@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
-import {memory,configureMemory} from '../plugins/sld/skills/sld/scripts/memory.mjs'
+import {memory,configureMemory,material} from '../plugins/sld/skills/sld/scripts/memory.mjs'
 import {cli} from '../plugins/sld/skills/sld/scripts/sld.mjs'
 import {classify} from '../plugins/sld/skills/sld/scripts/router.mjs'
 
@@ -15,9 +15,10 @@ function device(t){
   return {SLD_HOME}
 }
 function fake(){
-  const repo={private:true,visibility:'private',id:7,full_name:'demo/private'}
+  const repo={private:true,visibility:'private',owner:{type:'User',id:23},id:7,full_name:'demo/private'}
   const files=new Map()
   const api=(endpoint,body)=>{
+    if(endpoint==='user')return {id:23}
     if(endpoint==='repos/demo/private')return repo
     assert.match(endpoint,/^repos\/demo\/private\/contents\/SLD-Memory\/[a-f0-9]{64}\.json$/)
     const prev=files.get(endpoint)
@@ -116,6 +117,55 @@ test('design handoff survives a new directory, edits invalidate it, PRD is isola
   assert.throws(()=>run('memory','show',product),/PRD/)
   assert.doesNotMatch(run('start','prd',product,'local','document','--pin=prd:'+id),/current/)
   assert.throws(()=>run('memory','show',product),/PRD/)
-  assert.throws(()=>run('handoff','x','-'),/PRD/)
+  run('handoff','PRD only','new review')
+  assert.match(run('memory','prd','show',product),/PRD only/)
+  assert.doesNotMatch(memory(env,product).message,/PRD only/)
+  assert.throws(()=>run('material','design','projects/test.md'),/PRD/)
   assert.equal(classify('/sld memory').mode,'design')
+})
+
+test('same product on two private targets keeps reviews and checkpoints separate',t=>{
+  const env=device(t),writes=[]
+  function api(endpoint,body){
+    if(endpoint==='user')return {id:23}
+    const [,owner,repo]=endpoint.split('/')
+    if(!endpoint.includes('/contents/'))return {private:true,visibility:'private',owner:{type:'User',id:23},id:repo==='ui'?1:2,full_name:owner+'/'+repo}
+    if(!body)return null
+    writes.push(endpoint)
+    const raw=Buffer.from(body.content,'base64')
+    return {content:{sha:createHash('sha1').update('blob '+raw.length+'\0').update(raw).digest('hex')}}
+  }
+  configureMemory(env,'demo/ui',api,'design')
+  assert.throws(()=>memory(env,product,'pull',[],api,'checkpoint-prd'),/绑定/)
+  assert.throws(()=>configureMemory(env,'demo/ui',api,'prd'),/不同/)
+  configureMemory(env,'demo/spec',api,'prd')
+  for(const ns of ['','prd','checkpoint-design','checkpoint-prd']){
+    const run=(op,args)=>memory(env,product,op,args,api,ns)
+    assert.match(run('show').message,/暂无/)
+    run('save',[run('show').stamp,ns||'design','note'])
+    run('push')
+    assert.ok(writes.at(-1).startsWith('repos/demo/'+(ns.endsWith('prd')?'spec':'ui')+'/contents/SLD-Memory/'))
+  }
+  assert.equal(new Set(writes).size,4)
+})
+test('private material is opt-in, fetched by exact path and verified outside the rule cache',t=>{
+  const env=device(t),{api,repo}=fake()
+  const file='projects/测试/sample.png'
+  assert.throws(()=>material(env,'design',file,api),/绑定/)
+  configureMemory(env,'demo/private',api)
+  for(const bad of ['projects/../secret.md','projects/.git/config.md','projects/x.js','SLD-Memory/id.json'])
+    assert.throws(()=>material(env,'design',bad,api))
+  const read=endpoint=>{
+    if(!endpoint.includes('/contents/'))return api(endpoint)
+    assert.equal(endpoint,'repos/demo/private/contents/projects/'+encodeURIComponent('测试')+'/sample.png')
+    return {type:'file',path:file,sha:createHash('sha1').update('blob 3\0abc').digest('hex'),encoding:'base64',content:'YWJj'}
+  }
+  const out=material(env,'design',file,read).split('\n').at(-1)
+  assert.equal(fs.readFileSync(out,'utf8'),'abc')
+  assert.ok(out.startsWith(path.join(env.SLD_HOME,'private','design')))
+  repo.owner.id=33
+  assert.throws(()=>material(env,'design',file,read),/本人/)
+  repo.visibility='public'
+  assert.throws(()=>material(env,'design',file,read),/私有/)
+  assert.throws(()=>material(env,'prd',file,read),/绑定/)
 })

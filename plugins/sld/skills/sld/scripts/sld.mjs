@@ -3,7 +3,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash, randomBytes, randomUUID} from 'node:crypto'
 import {resolveSource,describe,home,configure,plan,safePath} from './source.mjs'
-import {memory,configureMemory} from './memory.mjs'
+import {memory,configureMemory,material} from './memory.mjs'
 import {selected,classify,domain,hint} from './router.mjs'
 
 const hash = text => createHash('sha256').update(text).digest('hex')
@@ -11,7 +11,7 @@ const utf = file => fs.readFileSync(file,'utf8').replace(/\r\n?/g,'\n')
 const ensure = (ok,why) => { if(!ok) throw new Error(why) }
 const list = dir => fs.existsSync(dir)&&fs.statSync(dir).isDirectory() ? fs.readdirSync(dir).sort() : []
 export function pathsFor(cwd,id,env){
-  const dir=path.join(home(env),'sessions',hash(path.resolve(cwd)).slice(0,24),hash(id).slice(0,24))
+  const dir=path.join(home(env),'sessions',hash(fs.existsSync(cwd)?fs.realpathSync(cwd):path.resolve(cwd)).slice(0,24),hash(id).slice(0,24))
   return {dir,file:path.join(dir,'state.json'),lock:path.join(dir,'write.lock')}
 }
 function transaction(loc,run){
@@ -147,7 +147,7 @@ function missing(s){
   return blocks(s).filter(b=>!s.receipts[b.id])
 }
 function summary(s){
-  if(!s.id || !s.active)return 'SLD 当前无进行中的任务。'+(s.report&&s.mode!=='prd'&&s.route?.mode!=='prd'?'上次交付 '+s.product+'。':'')+(s.route?hint(s.route):'')
+  if(!s.id || !s.active)return 'SLD 当前无进行中的任务。'+(s.report&&(!s.route?.mode||s.route.mode===domain(s))?'上次交付 '+s.product+'。':'')+(s.route?hint(s.route):'')
   const all=blocks(s),left=all.filter(b=>!s.receipts[b.id])
   const p=s.mode==='prd'?null:productFiles(s.root,s.product)
   const extras=(p?.notes||[]).map((n,i)=>s.notes.includes(n)?'':(i+1)+' '+path.basename(n)).filter(Boolean)
@@ -265,7 +265,7 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
   const [cmd,...params]=args.filter(x=>!/^--(pin|session)=/.test(x)),[a,b,c,...more]=params
   const sid=session || env.SLD_SESSION_ID || env.CODEX_THREAD_ID || 'manual'
   const loc=pathsFor(cwd,sid,env)
-  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · configure [prd|design] OWNER/REPO · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · checkpoint · resume · decision · decisions · wait · continue · engineer · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
+  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · memory design|prd configure OWNER/REPO · material design|prd 文件路径 · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · checkpoint · resume · decision · decisions · wait · continue · engineer · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
   if(cmd==='resume')return resume(loc,params)
   if(cmd==='transfer'){
     ensure(['prd','design'].includes(a)&&b&&['show','pull','push','remote','merge'].includes(c),'transfer prd|design 产品名 show|pull|push|remote|merge')
@@ -273,12 +273,20 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
     ensure(!active.active||domain(active)===a,'只访问当前模式的存档。')
     return memory(env,b,c,more,undefined,'checkpoint-'+a).message
   }
-  if(cmd==='memory'){
+  if(cmd==='memory'||cmd==='material'){
     const active=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
-    ensure(active.route?.mode!=='prd'&&!(active.active&&active.mode==='prd'),'PRD 任务不读取设计交接。')
-    if(a==='configure')return configureMemory(env,b)
-    ensure(['show','pull','remote','merge','push','list','review'].includes(a),'memory show|list|review|pull|remote|merge|push 产品名 [参数] 或 memory configure OWNER/REPO')
-    return memory(env,b,a,params.slice(2)).message
+    const explicit=['prd','design'].includes(a)
+    const mode=explicit?a:'design'
+    const current=active.active?domain(active):active.route?.mode
+    ensure(!current||current==='ask'||current===mode,'设计和 PRD 私有资料分开访问。')
+    if(cmd==='material'){
+      ensure(explicit&&params.length===2,'material design|prd 文件路径')
+      return material(env,mode,b)
+    }
+    const [op,name,...rest]=explicit?params.slice(1):params
+    if(op==='configure')return configureMemory(env,name,undefined,mode)
+    ensure(['show','pull','remote','merge','push','list','review'].includes(op),'memory design|prd show|list|review|pull|remote|merge|push 产品名 [参数]')
+    return memory(env,name,op,rest,undefined,mode==='prd'?'prd':'').message
   }
   if(cmd==='configure'){
     if(params.length===2&&['prd','design'].includes(a))return configure(env,b,a)
@@ -324,17 +332,18 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       Object.assign(s,{id:randomUUID(),active:true,root,source:{...source,mode:'pinned'},product:b,mode:a,file:c,stage:'draft',modules,route,output,docs:[],
         notes:matches,receipts:{},rev:0,proofs:{},dirty:false,pending:null,plan:null})
       let handoff=''
-      if(!prd){
-        const local=memory(env,b)
+      {
+        const ns=prd?'prd':''
+        const local=memory(env,b,'show',[],undefined,ns)
         let current=local
-        try{current=memory(env,b,'start')}
+        try{current=memory(env,b,'start',[],undefined,ns)}
         catch(err){handoff='未核实远端交接，以下仅为本地记录。'+err.message+'\n'}
         s.memoryStamp=current.stamp
         handoff+=current.message+'\n'
       }
       return handoff+summary(s)+'\n'+read(s)
     }
-    const followup=cmd==='handoff'&&s.report&&s.product&&s.mode!=='prd'&&s.route?.mode!=='prd'
+    const followup=cmd==='handoff'&&s.report&&s.product&&(!s.route?.mode||s.route.mode===domain(s))
     ensure(s.active||followup,'没有活动的 SLD 任务。请先按 workflow.md 启动。')
     if(cmd==='cancel'){
       ensure(info(params),'请说明用户取消或切换任务的依据。')
@@ -398,10 +407,10 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       return '已登记授权范围 '+scopes.join(',')
     }
     if(cmd==='handoff'){
-      ensure(s.mode!=='prd','PRD 不使用设计交接。')
+      const ns=s.mode==='prd'?'prd':''
       if(!s.active)ensure(a==='refresh'||s.refreshed,'已结束的任务先用 handoff refresh 核对上次交接。')
       if(a==='refresh'){
-        const current=memory(env,s.product)
+        const current=memory(env,s.product,'show',[],undefined,ns)
         s.memoryStamp=current.stamp
         delete s.handoff
         s.refreshed=true
@@ -414,7 +423,7 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       }
       ensure(!s.pending,'写入结果待核实，先查实物。')
       ensure(a?.trim()&&b?.trim()&&params.length===2,'handoff "交接摘要" "复盘或入口，无新增填 -"')
-      const result=memory(env,s.product,'save',[s.memoryStamp,a,b])
+      const result=memory(env,s.product,'save',[s.memoryStamp,a,b],undefined,ns)
       delete s.refreshed
       s.memoryStamp=result.stamp
       s.handoff={rev:s.rev,type:b==='-'?'已保存，无新增经验':'已保存，含复盘',stamp:result.stamp}
@@ -693,7 +702,7 @@ export function hook(e,env=process.env,options={}){
   })
 }
 
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+if(process.argv[1]&&fs.realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
   try{ console.log(cli(process.argv.slice(2))) }
   catch(e){console.error('SLD · '+e.message);process.exitCode=1}
 }
