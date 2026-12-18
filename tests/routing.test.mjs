@@ -141,7 +141,7 @@ test('documents accept future chapters from the PRD repository and need no scree
   run('evidence','structure','read')
   run('change','updated again')
   assert.throws(()=>run('finish','通过','old'),/review|尚缺/)
-  ack(run('add','review','check.md'))
+  assert.doesNotMatch(run('add','review','check.md'),/【尾码】/)
   assert.throws(()=>run('finish','通过','old'),/structure/)
   run('evidence','structure','read again')
   run('finish','通过','ok')

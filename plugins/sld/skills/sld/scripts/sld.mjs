@@ -10,7 +10,7 @@ const hash = text => createHash('sha256').update(text).digest('hex')
 const utf = file => fs.readFileSync(file,'utf8').replace(/\r\n?/g,'\n')
 const ensure = (ok,why) => { if(!ok) throw new Error(why) }
 const list = dir => fs.existsSync(dir)&&fs.statSync(dir).isDirectory() ? fs.readdirSync(dir).sort() : []
-function pathsFor(cwd,id,env){
+export function pathsFor(cwd,id,env){
   const dir=path.join(home(env),'sessions',hash(path.resolve(cwd)).slice(0,24),hash(id).slice(0,24))
   return {dir,file:path.join(dir,'state.json'),lock:path.join(dir,'write.lock')}
 }
@@ -28,13 +28,62 @@ function transaction(loc,run){
     const before=JSON.stringify(s)
     const result=run(s)
     if(JSON.stringify(s)!==before){
-      const temp=loc.file+'.'+randomUUID()
-      fs.writeFileSync(temp,JSON.stringify(s,null,2)+'\n',{mode:0o600})
-      fs.renameSync(temp,loc.file)
+      if(s.active)s.updated=new Date().toISOString()
+      saveState(loc,s)
     }
     return result
   } finally { fs.closeSync(handle); fs.unlinkSync(loc.lock) }
 }
+// Each active state is the durable checkpoint. Never restore hooks or executable data from a remote record.
+function recovery(s){
+  return [s.id+' · '+domain(s)+' · '+s.product+' · '+s.stage+' v'+s.rev+' · '+(s.updated||''),
+    '目标 '+s.file+' · '+s.source.id,
+    s.plan?.join(' / '),s.pending?'上次写入结果不明，先只读查证再 reconcile。':'',
+    s.checkpoint,s.waiting?'等待 '+s.waiting:'',
+    ...Object.entries(s.decisions||{}).map(([key,d])=>key+' '+d.status+' '+d.detail)
+  ].filter(Boolean).join('\n')
+}
+function resume(loc,[id,action,...why]){
+  const parent=path.dirname(loc.dir),found=[]
+  for(const dir of list(parent)){
+    if(!/^[a-f0-9]{24}$/.test(dir))continue
+    const folder=path.join(parent,dir),file=path.join(folder,'state.json')
+    if(fs.lstatSync(folder).isSymbolicLink()||!fs.existsSync(file)||!fs.lstatSync(file).isFile())continue
+    const s=JSON.parse(utf(file))
+    if(s.active&&s.id&&(!id||s.id===id))found.push({s,loc:{file,dir:folder,lock:path.join(folder,'write.lock')}})
+  }
+  if(!id)return found.map(x=>recovery(x.s).split('\n')[0]).join('\n')||'当前目录没有进行中的任务。'
+  ensure(found.length===1,'请在原工作目录核对活动任务 ID。')
+  const old=found[0]
+  if(!action||old.loc.file===loc.file)return recovery(old.s)
+  ensure(action==='takeover'&&info(why),'先停止旧会话，再 resume ID takeover "已核对旧会话停止的依据"。')
+  return transaction(loc,target=>{
+    ensure(!target.active,'目标会话已有活动任务。')
+    return transaction(old.loc,s=>{
+      ensure(s.active&&s.id===id,'任务状态发生变化。')
+      ensure(!target.route?.forced||target.route.mode===domain(s),'目标会话模式冲突。')
+      ensure(fs.existsSync(path.join(s.root,'.plan.json')),'原任务快照不可用，先核实知识版本。')
+      // Rename the complete checkpoint inside the same workspace. A stale source session has no active task.
+      const next={...s,reads:{},proofs:{},observed:{},awaiting:null,receipts:{},handoff:null,
+        pending:s.pending||null,recovering:true,route:{mode:domain(s)}}
+      const result=recovery(next)+'\n已接管。重新 read，查实物后执行 recovered "核对结果"，按当前版本补证。'
+      saveState(old.loc,next)
+      fs.renameSync(old.loc.file,loc.file)
+      saveState(old.loc,{active:false,moved:id})
+      return result
+    })
+  })
+}
+function saveState(loc,s){
+  const temp=loc.file+'.'+randomUUID()
+  fs.writeFileSync(temp,JSON.stringify(s,null,2)+'\n',{flag:'wx',mode:0o600})
+  fs.renameSync(temp,loc.file)
+}
+function note(value){
+  ensure(value?.trim()&&value.length<=1700&&!/github_pat_|gh[pousr]_[a-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY|authorization:\s*bearer/i.test(value),'请提供不含凭据的简短记录。')
+  return value.trim()
+}
+
 function productFiles(root,name){
   const {products,notes:history,records}=plan(root)
   const byName=list(path.join(root,products)).find(n=>n.toLowerCase()===name.toLowerCase())
@@ -79,7 +128,6 @@ function splitText(text,limit=2200){
   return chunks
 }
 function blocks(s){
-  const {packs}=plan(s.root)
   const out=[]
   for(const entry of sources(s)){
     const [file,keep]=Array.isArray(entry)?entry:[entry]
@@ -89,8 +137,7 @@ function blocks(s){
     ensure(raw.trim()&&(!keep||Math.max(...keep)<sections.length),'缺少文档或所需章节，请核实 '+file)
     const selected=keep?sections.filter((_,i)=>i===0||keep.includes(i)).join(''):raw
     const digest=hash(raw)
-    const epoch=packs.review.some(x=>(Array.isArray(x)?x[0]:x)===file)||s.reviewFile===file?s.rev:'base'
-    const group=hash(JSON.stringify([file,keep,digest,epoch]))
+    const group=hash(JSON.stringify([file,keep,digest,'base']))
     const parts=splitText(selected)
     parts.forEach((text,i)=>out.push({file,digest,id:group+'-'+i,no:i+1,total:parts.length,text}))
   }
@@ -110,6 +157,10 @@ function summary(s){
     s.notes.length?'已选复盘 '+s.notes.map(n=>path.basename(n)).join(' / '):'',
     s.plan?'依据与检查 '+s.plan.join(' / ').slice(0,900):'待记录依据与检查。',
     p&&s.handoff?'交接 v'+s.handoff.rev+' · '+s.handoff.type:p&&s.stage==='batch'?'批量完成后运行 handoff。':'',
+    s.recovering?'已接管，先核对实物，再 recovered。':'',
+    s.waiting?'等待 '+s.waiting+'，确认后用 continue "依据"。':'',
+    s.checkpoint?'最近进度 '+s.checkpoint:'',
+    s.decisions?'已登记决策 '+Object.keys(s.decisions).length+' 项，用 decisions 按需查看。':'',
     s.pending?'写入结果待核实，先只读检查。':'',
     s.sample?'代表稿已核对。'+(s.stage==='sample'?'等待授权时可正常停下。':''):'',
     '本版证据 '+(Object.keys(s.proofs).join('、')||'尚无'),
@@ -143,6 +194,7 @@ function read(s,ack){
   return result+'\n【尾码】确认本段完整后运行 read '+token+'。余 '+(remain.length-ids.length)+' 段。'
 }
 function ready(s,finishing=false){
+  ensure(!s.recovering&&!s.waiting,'先核实恢复状态或等待用户决定。')
   ensure(finishing||!switching(s),'已切换模式。先结束旧任务，再启动目标模式。')
   const left=missing(s)
   ensure(!left.length,'尚缺 '+left.length+' 段，包括 '+left[0]?.file+'。运行 read 补齐。')
@@ -213,7 +265,14 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
   const [cmd,...params]=args.filter(x=>!/^--(pin|session)=/.test(x)),[a,b,c,...more]=params
   const sid=session || env.SLD_SESSION_ID || env.CODEX_THREAD_ID || 'manual'
   const loc=pathsFor(cwd,sid,env)
-  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · configure [prd|design] OWNER/REPO · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
+  if((!cmd||cmd==='help'))return 'SLD · route [prd|design] · configure [prd|design] OWNER/REPO · source [prd|design] · start prd|concept|extend|asset 产品名 fileKey|new|local [参数] --pin=版本 · status · memory · handoff · checkpoint · resume · decision · decisions · wait · continue · engineer · read [尾码] · add · plan · bind · change · reconcile · evidence · sample · expand · finish · cancel。详见 prd.md 或 workflow.md。'
+  if(cmd==='resume')return resume(loc,params)
+  if(cmd==='transfer'){
+    ensure(['prd','design'].includes(a)&&b&&['show','pull','push','remote','merge'].includes(c),'transfer prd|design 产品名 show|pull|push|remote|merge')
+    const active=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
+    ensure(!active.active||domain(active)===a,'只访问当前模式的存档。')
+    return memory(env,b,c,more,undefined,'checkpoint-'+a).message
+  }
   if(cmd==='memory'){
     const active=fs.existsSync(loc.file)?JSON.parse(utf(loc.file)):{}
     ensure(active.route?.mode!=='prd'&&!(active.active&&active.mode==='prd'),'PRD 任务不读取设计交接。')
@@ -282,6 +341,62 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       s.active=false;s.cancelled=info(params)
       return '已停止跟踪。画布未回退，本次未验收。'
     }
+    if(cmd==='checkpoint'){
+      if(!a)return recovery(s)
+      const summaryText=note(a)
+      ensure(!b||b==='portable','使用 checkpoint "进度" [portable]。')
+      if(b==='portable'){
+        const ns='checkpoint-'+domain(s)
+        const old=memory(env,s.product,'show',[],undefined,ns)
+        ensure(!s.transferStamp||s.transferStamp===old.stamp,'本地可携带摘要已变化，先核对。')
+        const record=[domain(s),s.product,s.source.id,'v'+s.rev,s.pending?'有未核写入':'',summaryText].filter(Boolean).join('\n')
+        const result=memory(env,s.product,'save',[old.stamp,record,'-'],undefined,ns)
+        s.transferStamp=result.stamp
+      }
+      s.checkpoint=summaryText
+      return b==='portable'?'已另存可携带摘要，仅本地。':'已更新本机断点。'
+    }
+    if(cmd==='recovered'){
+      ensure(s.recovering&&!s.pending,'仅在接管并核实待定操作后使用。')
+      s.recoveryCheck=note(a);s.recovering=false
+      return summary(s)
+    }
+    if(cmd==='wait'||cmd==='continue'){
+      if(cmd==='wait'){
+        ensure(['user','approval'].includes(a)&&!s.pending,'wait user|approval')
+        s.waiting=a
+      }else{
+        ensure(s.waiting,'当前没有等待项。')
+        s.continued=note(a);s.waiting=null
+      }
+      return summary(s)
+    }
+    if(cmd==='decisions'||cmd==='decision'){
+      ensure(s.mode==='prd','只在 PRD 任务登记 Q 决策。')
+      if(cmd==='decisions')return JSON.stringify(s.decisions||{})
+      ensure(/^Q[0-9]+$/.test(a)&&['open','confirmed','rejected','deferred'].includes(b),'decision Q编号 open|confirmed|rejected|deferred "内容、来源与影响"')
+      const detail=note(c)
+      s.decisions??={}
+      const old=s.decisions[a]
+      if(old?.detail===detail&&old.status===b)return '已记录，无变化。'
+      if(s.rev){
+        s.proofs={};s.observed={};s.reads={};s.sample=null
+        if(s.stage==='sample')s.stage='draft'
+        s.modules=s.modules.filter(x=>x!=='review')
+      }
+      if(old)(s.history??=[]).push({key:a,...old})
+      s.decisions[a]={status:b,detail}
+      return a+' '+b
+    }
+    if(cmd==='engineer'){
+      ensure(s.mode!=='prd'&&s.modules.includes('component'),'先 add component，PRD 不使用设计资产授权。')
+      ensure(s.stage==='batch'||(a==='only'&&s.mode==='extend'&&!s.rev),'先确认代表稿并 expand。独立资产维护用 engineer only。')
+      ready(s)
+      const scopes=(a==='only'?b:a)?.split(',')||[]
+      ensure(scopes.length&&scopes.every(v=>['component','style','variable','master'].includes(v)),'按授权列出 component,style,variable,master。')
+      s.engineering={scopes,reason:note(a==='only'?c:b),only:a==='only'}
+      return '已登记授权范围 '+scopes.join(',')
+    }
     if(cmd==='handoff'){
       ensure(s.mode!=='prd','PRD 不使用设计交接。')
       if(!s.active)ensure(a==='refresh'||s.refreshed,'已结束的任务先用 handoff refresh 核对上次交接。')
@@ -332,6 +447,7 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       s.plan=params
     }else if(cmd==='change'){
       ensure(info(params)&&!s.pending,'请说明改动，写入结果不明先用 reconcile。')
+      ensure(!s.recovering&&!s.waiting,'先恢复或处理等待项。')
       if(s.mode==='prd')ready(s)
       mark(s,info(params),'manual')
     }else if(cmd==='reconcile'){
@@ -341,23 +457,25 @@ export function cli(args,env=process.env,cwd=process.cwd(),resolve=resolveSource
       ensure(s.rev&&!s.pending,'请先确认写入后的当前版本。')
       remember(s,a,info(params.slice(1)),'manual')
     }else if(cmd==='sample'){
-      ensure(s.mode!=='prd','PRD 按本库规则使用 finish 验收。')
+      ensure(s.mode!=='prd'||s.output==='board'&&a==='flow'&&b?.trim(),'PRD 代表流程使用 sample flow 及核验结果。')
       verified(s)
       ensure(info(params),'请给出代表态和极值态的结论及证据。')
       s.sample={rev:s.rev,result:info(params)}
       s.stage='sample';s.dirty=false
     }else if(cmd==='expand'){
-      ensure(s.mode!=='prd','PRD 无设计延展阶段。')
+      ensure(s.mode!=='prd'||s.output==='board','PRD 文档无批量铺板。')
       verified(s)
       ensure(s.stage==='sample'&&s.sample?.rev===s.rev,'先验收当前版代表稿。')
       ensure(info(params)&&!(s.mode==='concept'&&a==='inherit'),'记录本次用户授权依据。沿用已确认版本时可用 inherit 并注明依据。')
-      ensure(a!=='inherit'||(s.mode==='extend'&&b?.trim()),'仅已确认延展可沿用，并需说明来源。')
+      ensure(a!=='inherit'||(['extend','prd'].includes(s.mode)&&b?.trim()),'仅已确认延展可沿用，并需说明来源。')
+      if(s.mode==='prd')ensure(!Object.values(s.decisions||{}).some(d=>d.status==='open'),'关键决策尚未解决，先核对范围。')
       s.approval=info(params);s.stage='batch'
     }else if(cmd==='finish'){
       ensure(['通过','不通过','未验证','不适用'].includes(a)&&b?.trim(),'finish 通过|不通过|未验证|不适用 "逐项证据或缺口"')
       if(a==='通过')verified(s,true)
       if(a==='不适用')ensure(!s.rev,'已有修改，缺证据请写未验证。')
       if(s.pending)ensure(a==='未验证','写入结果仍不确定，只能标记未验证。')
+      if(s.mode==='prd'&&a==='通过')ensure(!Object.values(s.decisions||{}).some(d=>d.status==='open'),'关键决策尚未解决。待定稿可记录未验证。')
       if(s.mode!=='prd'&&s.rev&&!s.handoff)
         throw new Error('请先 handoff "当前交接" "复盘或 -"，小改或无法保存时 handoff skip "原因"。')
       s.report={rev:s.rev,status:a,detail:info(params.slice(1))}
@@ -419,12 +537,18 @@ function authorise(s,e,kind){
   const input=e.tool_input||{}, code=input.code||''
   try {
     ready(s)
+    ensure(s.stage!=='sample'||kind!=='assets','代表稿待确认，先核实修改范围。')
     if(s.mode==='prd'){
       ensure(s.output==='board','需求文档任务不允许画布或生图写入。')
       if(kind==='assets'&&!/figma/i.test(e.tool_name))return ''
       if(kind==='new')ensure(s.file==='new'&&!s.created,'只允许创建一次目标文件。')
       else ensure(!['new','local'].includes(s.file)&&input.fileKey===s.file,'目标文件不符或尚未 bind。')
-      if(/use_figma$/i.test(e.tool_name))ensure(/^\[SLD:prd\]/i.test(input.description||''),'需求板写入请使用 [SLD:prd] 标记。')
+      if(s.stage==='sample')ensure(/^\[SLD:prd-fix\]/i.test(input.description||''),'代表流程待确认，调整使用 [SLD:prd-fix]。')
+      if(/use_figma$/i.test(e.tool_name)){
+        const tag=/^\[SLD:prd(-batch|-fix)?\]/i.exec(input.description||'')
+        ensure(tag,'需求板写入请使用 [SLD:prd] 标记。')
+        if(tag[1]?.toLowerCase()==='-batch')ensure(s.stage==='batch','先核验代表流程并 expand。')
+      }
       return ''
     }
     if(kind==='new')ensure(s.file==='new'&&!s.created,'只允许为尚未绑定的新文件任务创建一次文件。')
@@ -432,15 +556,22 @@ function authorise(s,e,kind){
       ensure(s.file!=='local'&&s.file!=='new'&&input.fileKey===s.file,'目标文件不符或尚未 bind。')
     }
     if(kind==='assets'||/createImage|createNodeFromSvg/.test(code))ensure(s.modules.includes('assets'),'先用 add assets 检查复用与素材规范。')
-    const component=/createComponent|combineAsVariants|createVariable|createStyle|setValueForMode|addComponentProperty|editComponentProperty|setBoundVariable/.test(code)
+    const scopes=[]
+    if(/createComponent|combineAsVariants/.test(code))scopes.push('component')
+    if(/createVariable|setValueForMode|addMode|renameMode|removeMode/.test(code))scopes.push('variable')
+    if(/create(?:Paint|Text|Effect|Grid)?Style/.test(code))scopes.push('style')
+    if(/editComponentProperty|deleteComponentProperty|addComponentProperty/.test(code))scopes.push('master')
+    const component=scopes.length>0
     if(component)ensure(s.modules.includes('component'),'先用 add component 核对组件和变量规范。')
     if(kind==='write'&&/use_figma$/i.test(e.tool_name)){
       const tag=/^\[SLD:(draft|batch|component|fix)\]/i.exec(input.description||'')?.[1]?.toLowerCase()
       ensure(tag,'请在 description 开头声明 [SLD:read]、[SLD:draft]、[SLD:fix]、[SLD:component] 或 [SLD:batch]。')
       if(tag==='batch')ensure(s.stage==='batch','尚未验收代表稿并解锁批量延展。')
       if(s.stage==='sample')ensure(tag==='fix','代表稿已送审。确认后 expand，需调稿时使用 [SLD:fix]，随后重新验收。')
-      if(tag==='component')ensure(s.modules.includes('component'),'组件操作前请先 add component。')
-      if((component||tag==='component')&&s.mode==='concept')ensure(s.stage==='batch','定调任务先验收代表稿并确认方向。')
+      if(component||tag==='component'){
+        ensure(s.modules.includes('component')&&s.engineering,'组件、变量、样式和母件操作需独立 engineer 授权。')
+        ensure(tag==='component'&&scopes.every(scope=>s.engineering.scopes.includes(scope)),'超出 engineer 授权范围或缺少 component 标记。')
+      }
     }
     return ''
   }catch(err){return err.message}
@@ -485,6 +616,9 @@ export function hook(e,env=process.env,options={}){
   const guarded=promptGuard(e,env,explicit||followup,options.latestPrompt)
   if(event==='UserPromptSubmit'&&blind)return {}
   const session=/^[A-Za-z0-9_-]{1,128}$/.test(sid)?'本轮 SLD 命令在任务原目录执行，均附加 --session='+sid+'。':''
+  if(event==='UserPromptSubmit'&&explicit&&/\bsld\s+resume\b/i.test(e.prompt||'')){
+    return context(event,'先用 resume 查看本目录活动任务，按 runtime.md 核实旧会话与写入结果。接管前不选新库。'+session)
+  }
   if(event==='UserPromptSubmit'&&(explicit||current.active||followup)){
     return transaction(loc,s=>{
       const last=s.active?domain(s):s.route?.mode
@@ -501,20 +635,20 @@ export function hook(e,env=process.env,options={}){
   }
   if(!current.active){
     const direct=event==='PreToolUse'&&explicit
-    if((guarded||direct)&&!['inspect','structure','render','other'].includes(kindOf(e))){
+    if((guarded||direct||current.moved&&event==='PreToolUse')&&!['inspect','structure','render','other'].includes(kindOf(e))){
       return deny('本轮已选择 SLD。请先执行 route 核对模式、start、必读章节和 plan。只读查询请标 [SLD:read]。'+session)
     }
     return {}
   }
   const kind=kindOf(e)
   return transaction(loc,s=>{
-    if(!s.active)return {}
+    if(!s.active)return event==='PreToolUse'&&s.moved?deny('已接管，禁止旧会话写入。'):{}
     if(event==='SessionStart'){
       if(switching(s))return context(event,'SLD 正在切换模式。先结束旧任务，再核实新来源。'+session)
       return context(event,summary(s)+'\n仅适用于当前 SLD 任务。若已切换产品先结束旧任务。'+session)
     }
     if(event==='Stop'){
-      if(!s.dirty||!s.rev||e.stop_hook_active||s.stoppedAt===s.rev)return {}
+      if(s.waiting||!s.dirty||!s.rev||e.stop_hook_active||s.stoppedAt===s.rev)return {}
       s.stoppedAt=s.rev
       if(s.mode==='prd')return {decision:'block',reason:'SLD 需求任务尚未验收。按 PRD 库要求 add review，核对实际产物后 finish，证据不足请标未验证。'}
       return {decision:'block',reason:'SLD 记录到第 '+s.rev+' 版写入尚未验收。先检查实际结果，用 add review 及最新结构、截图完成 sample 或 finish。工具受限时如实列未验证项，等待确认或已取消时可以停下。'}

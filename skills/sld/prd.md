@@ -5,5 +5,11 @@
 1. 用 `source prd` 取得带 `prd:` 的版本。执行 `start prd 产品名 fileKey|new|local board --pin=prd:提交号`。只制作需求文档用 `start prd 产品名 local document --pin=prd:提交号`。已有任务先查 `status`。
 2. 逐段完整阅读，再用 `read 尾码` 确认并取下一段。截断时运行 `read` 重取。禁止自动提取尾码。按入口规则逐项执行 `add doc "相对路径.md" [章节号...]`，每次读完再继续。章节按二级标题从 1 计数。绘制原型必须选读该库的原型绘制规则。只读相关章节与直接依赖。
 3. 用 `plan "需求依据" "交付范围、业务约束与待确认项" "验收方法"` 记录本轮计划。操作 Figma 时遵循客户端工具规定。use_figma 的 description 起始标记分别是 `[SLD:read]` 和 `[SLD:prd]`，查询和写入分开。新文件创建后 `bind 实际fileKey`。未自动跟踪的本地修改用 `change "范围"` 登记。结果不明先只读核实再 `reconcile "依据"`。
-4. 每次改完执行 `add review "本库验收文档相对路径.md"` 并读完。验收要求仅在入口或已配清单时用 `add review`。核对该版本的实际内容，用 `evidence structure "检查范围和结果"` 记录。需求板还需 `evidence render "截图与检查结果"`。有 Figma 写入回执时须取得同文件本版结构查询和 get_screenshot 回执。纯文档不用截图。
+4. 最后一次修改后执行 `add review "本库验收文档相对路径.md"` 激活本版验收，仅补读实际返回的新段落。验收要求仅在入口或已配清单时用 `add review`。核对该版本的实际内容，用 `evidence structure "检查范围和结果"` 记录。需求板还需 `evidence render "截图与检查结果"`。有 Figma 写入回执时须取得同文件本版结构查询和 get_screenshot 回执。纯文档不用截图。
 5. 运行 `finish 通过|不通过|未验证|不适用 "证据或缺口"`。证据不足不得标通过。用户取消或切换任务用 `cancel "依据"`，不会回滚已做的修改。
+
+## 需求决策与代表流程
+
+- 纯评审先给关键问题和建议，不启动生产。新需求按库内问询规则核实决定，资料齐全或小改时不重复提问。制作任务可在 plan 前用 decision Q01 open "问题与影响" 记录关键阻塞，已确认用 confirmed，已否决用 rejected，明确延期且不阻塞当前交付用 deferred。decisions 查看当前结论。关键问题仍 open 时只交待定稿，用未验证结束。每轮保存进度见[断点](runtime.md)。
+- 大型或新需求板先用 [SLD:prd] 画核心路径，按 PRD 方法核对状态、连线和独立验收证据。用 sample flow "核对结果" 送审。用户要求先看或范围未定时停下。仅修改代表流程用 [SLD:prd-fix] 再复验。获准后 expand "授权依据"，已确认版沿用用 expand inherit "来源"。批量铺板标 [SLD:prd-batch]。小改与纯文档不套用铺板流程。
+- 已有编号、公共规则和问题沿用，仅修改受影响内容。同一验收文档没有新尾码时无需重新确认，产物证据必须与修改后版本一致。

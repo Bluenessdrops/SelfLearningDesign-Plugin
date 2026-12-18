@@ -126,7 +126,7 @@ codex plugin marketplace upgrade selflearning-design
 codex plugin add sld@selflearning-design
 ```
 
-在 [Hooks 设置或 CLI 的 /hooks](https://learn.chatgpt.com/docs/hooks) 中审阅 SLD 的 5 个钩子，再决定是否信任。升级后检查有无待确认项。旧版 `sld-local` 与新版只启用一个。新建会话后再选择技能。
+在 [Hooks 设置或 CLI 的 /hooks](https://learn.chatgpt.com/docs/hooks) 中审阅 SLD 的 8 个钩子，再决定是否信任。升级后检查有无待确认项。旧版 `sld-local` 与新版只启用一个。新建会话后再选择技能。
 
 ### Google Antigravity（AGY）
 
@@ -358,7 +358,41 @@ v0.9.0 在本地脚本客户端增加设计项目记忆。使用稳定的产品�
 
 确认允许共享的范围后，在完成工作的一端发送「用 SLD 把 Example 的交接和全部复盘同步到已绑定私有库」。另一端下次启动同名设计任务自动拉取。绑定会对当前 SLD_HOME 生效。不要为不同客户混用存储目录。所有能读该仓库的人均可查看其中的历史记录。
 
-在技能目录下可运行 `node scripts/sld.mjs memory configure OWNER/REPO`。同一命令前缀下用 `memory show Example` 查看本机摘要、`memory list Example` 查看索引、`memory review Example 1` 追溯、`memory pull Example` 拉取、`memory push Example` 上传。私有目标与设计知识源分别配置，可共用同一私有仓库。每个项目写入默认分支的 `SLD-Memory/<产品标识哈希>.json`，内容明文，禁止写入密钥。知识源回退时不会改写同步目标。发生冲突先比较两个版本，按[交接流程](plugins/sld/skills/sld/memory.md)合并。离线保留本机记录，启动设计仍需核实知识库。未提供后台监控和自动接管。
+在技能目录下可运行 `node scripts/sld.mjs memory configure OWNER/REPO`。同一命令前缀下用 `memory show Example` 查看本机摘要、`memory list Example` 查看索引、`memory review Example 1` 追溯、`memory pull Example` 拉取、`memory push Example` 上传。私有目标与设计知识源分别配置，可共用同一私有仓库。每个项目写入默认分支的 `SLD-Memory/<产品标识哈希>.json`，内容明文，禁止写入密钥。知识源回退时不会改写同步目标。发生冲突先比较两个版本，按[交接流程](plugins/sld/skills/sld/memory.md)合并。离线保留本机记录，启动设计仍需核实知识库。可选 Windows 提醒和人工接管见下文。
+
+## 0.10.0 · 分阶段生产与恢复
+
+```text
+/sld → 评审先给结论，制作按交付物分流
+       ├─ design → 代表稿 → 确认方向 → 扩展页面 → 另行授权共享资产
+       └─ prd    → 按需追问 → 文档或代表流程 → 确认后铺板
+                     ↓
+       按版本复用已读规则，修改后重验实物
+                     ↓
+       本机任务断点 → 核实旧会话停止 → 接管并检查待核写入
+```
+
+可以直接说「用 SLD 先给我两张代表稿，确认前不要建组件或变量」「用 SLD grill me 梳理新需求」或「用 SLD resume 列出当前目录的中断任务」。只评审时直接给发现。PRD 问询由新版需求库内置，未更新的自定义库需单独补齐。小改直接执行，已有明确授权不重复问。
+
+[断点说明](plugins/sld/skills/sld/runtime.md)包括同机接管、等待、决策和异地同步。原会话用 status。新会话在相同工作目录和 SLD_HOME 下用 resume ID 查看，旧任务已停止且用户要求接力后再 takeover。换设备仅按授权同步短摘要，使用独立的 checkpoint-prd 和 checkpoint-design 文件，不复制会话、授权或回执。无脚本的客户端手动交接。已识别的 Figma 操作可拦截，无法覆盖任意脚本、手工操作或判断用户是否真实授权。
+
+### Codex Windows 可选提醒
+
+默认关闭。只在支持[模型请求事件](https://learn.chatgpt.com/docs/hooks)的 Codex 客户端工作。先审阅钩子。进入已安装插件的 sld 版本目录（含 hooks 和 skills），使用与客户端相同的 SLD_HOME。也可以复制下段给客户端。
+
+```text
+请找到当前启用的 SLD 插件目录，检查 8 个 Codex Hooks 是否可用。如需确认信任请由我操作。使用相同 SLD_HOME 启动 Windows 提醒，检查心跳，告诉我如何关闭。不要修改知识源或上传记录。
+```
+
+```powershell
+node hooks/monitor.mjs test
+node hooks/monitor.mjs on 180
+node hooks/monitor.mjs status
+```
+
+关闭用 `node hooks/monitor.mjs off`。重启电脑后需重新开启。test 发送系统通知和提示音。on 启动独立本机进程，每 10 秒检查一次，重复开启替换上次监控。默认同轮至少两次模型失败且持续 3 分钟提醒，10 分钟再次提示。单次模型请求超过 10 分钟只提示核查。可配置首次阈值 30–3600 秒，二次及慢请求阈值取 600 秒与首次两倍的较大值。
+
+仅覆盖已启动的 SLD 任务。等用户、等审批和代表稿送审暂停报警。事件未送达、系统休眠或通知被静音时可能漏报。不能识别所有 Reconnecting、工具卡死或普通对话，不会自动重放写入。监控不调用模型，不记录提示词或错误正文。已模拟重试和恢复，实际断网及通知显示请在目标桌面验证。
 
 ## 可选的阅读清单
 

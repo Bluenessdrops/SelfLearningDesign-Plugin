@@ -130,7 +130,7 @@ codex plugin marketplace upgrade selflearning-design
 codex plugin add sld@selflearning-design
 ```
 
-Review the five SLD hooks in [Hooks settings or the CLI’s /hooks menu](https://learn.chatgpt.com/docs/hooks) before trusting them. Check for pending reviews after upgrades. If you have the older `sld-local` plugin, keep only one version enabled. Start a new chat to select the skill.
+Review the eight SLD hooks in [Hooks settings or the CLI’s /hooks menu](https://learn.chatgpt.com/docs/hooks) before trusting them. Check for pending reviews after upgrades. If you have the older `sld-local` plugin, keep only one version enabled. Start a new chat to select the skill.
 
 ### Google Antigravity (AGY)
 
@@ -354,7 +354,7 @@ Design start -> current summary -> verify artifacts -> work and review
                                   authorized private sync
 ```
 
-Try “Use SLD memory to show the handoff for Example.” Keep the detailed Figma notes with their nodes or record the source revision and preview for H5. If the original surface is unavailable, provide Markdown. Registered edits require a handoff decision before finish. Small changes can record a skip reason. Doubao provides portable text only. There is no background monitoring or automatic takeover.
+Try “Use SLD memory to show the handoff for Example.” Keep the detailed Figma notes with their nodes or record the source revision and preview for H5. If the original surface is unavailable, provide Markdown. Registered edits require a handoff decision before finish. Small changes can record a skip reason. Doubao provides portable text only. For optional Windows alerts and supervised takeover see below.
 
 Memory stays local by default. For sync, install and sign in to [GitHub CLI](https://cli.github.com/) on both devices with access to the same private repository. Replace OWNER/REPO and Example and send this on each client.
 
@@ -365,6 +365,38 @@ Use SLD to bind OWNER/REPO as my private project memory only. Keep my knowledge 
 After checking the contents, authorize the originating device with “Use SLD to sync the Example summary and all its reviews to the bound private repository.” Starting that design on another configured device pulls automatically. Use separate SLD_HOME directories for unrelated clients. Anyone with repository access can read the history.
 
 From the skill directory, run `node scripts/sld.mjs memory configure OWNER/REPO`. With the same prefix, use `memory show Example`, `memory list Example`, `memory review Example 1`, `memory pull Example` or `memory push Example`. The target is independent of knowledge fallback, even if you choose the same private repository. Each product uses a plaintext `SLD-Memory/<product-hash>.json` on the default branch. Keep credentials out. See [handoff and merge instructions](plugins/sld/skills/sld/memory.md) for conflicts. Local records survive offline, but starting production still requires a verified knowledge version.
+
+## 0.10.0 · Staged work and recovery
+
+```text
+/sld -> surface review blockers first
+        +-- design -> sample -> approval -> pages -> separate asset permission
+        +-- prd    -> targeted questions -> document or first flow -> expand
+        -> reuse unchanged reading receipts, verify edited artifacts
+        -> local checkpoint -> confirm the old session stopped -> inspect writes
+```
+
+Try “Use SLD to show two sample screens before creating components”, “Use SLD grill me to clarify requirements” or “Use SLD resume to list interrupted tasks”. The updated PRD library includes the interview. Update custom libraries separately. Small edits skip the production sequence. Hooks check recognized operations only and cannot establish consent or interpret arbitrary scripts.
+
+See [recovery instructions](plugins/sld/skills/sld/runtime.md) for checkpoints and decision records. Use status in the original chat. Use resume ID in a new chat with the same working directory and SLD_HOME. Take over only after the original session stops. Optional cross-device transfers send only an authorized summary in separate checkpoint-prd and checkpoint-design files. Permissions and verification receipts do not transfer. Clients without scripts use a text handoff.
+
+### Optional Codex Windows alerts
+
+Off by default. Review all eight hooks and check [model request event support](https://learn.chatgpt.com/docs/hooks). Use the same SLD_HOME and the installed plugin version directory containing hooks and skills. You can paste this into Codex.
+
+```text
+Locate my active SLD plugin. Check all eight Codex hooks and leave trust decisions to me. Start the Windows watcher in the same SLD_HOME, verify its heartbeat and show me how to stop it. Do not change sources or upload records.
+```
+
+```powershell
+node hooks/monitor.mjs test
+node hooks/monitor.mjs on 180
+node hooks/monitor.mjs status
+```
+
+Stop with `node hooks/monitor.mjs off`. Restart manually after reboot. Test sends a sound and a notification. The watcher checks every ten seconds. On replaces the previous watcher. At least two failed attempts in the same turn trigger a warning after three minutes, repeated at ten. One long request triggers a check-only alert at ten minutes. Choose 30–3600 seconds for the first threshold. The later threshold is the larger of 600 seconds and twice the first.
+
+Only active SLD tasks emit signals. Waiting for user input, permission or sample review suppresses alerts. Missing events, sleep and muted notifications can prevent alerts. UI reconnects, tool stalls and ordinary chats may go undetected. No automatic replay, model calls or prompt/error body logging. Simulated events were tested. Verify real disconnections and notifications on the target desktop.
 
 ## Optional reading plan
 
